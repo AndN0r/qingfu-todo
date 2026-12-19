@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.tmp
+.venv/
+venv/
+
+# Local runtime data (never commit personal todos)
+todos.json
+settings.json
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

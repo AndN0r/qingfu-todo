@@ -1,0 +1,228 @@
+# 轻浮待办 · Qingfu Todo
+
+> 一条贴在屏幕边缘的待办胶囊，随手记下，不打断思路。
+
+![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)
+![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D4)
+![UI](https://img.shields.io/badge/UI-WebView2%20%2B%20HTML-5B8DEF)
+![License](https://img.shields.io/badge/License-MIT-22C55E)
+
+**轻浮待办**是一款常驻屏幕右侧的轻量 Windows 桌面待办浮窗。收起时，它只是一条不抢空间的贴边胶囊；展开后，是一块带毛玻璃质感的待办面板。
+
+输入一句「明天下午 3 点半和产品开会」，它会自动拆出标题和时间；点一下麦克风，直接唤起 Windows 原生语音听写。待办和设置全部保存在本机 JSON 文件里，不注册账号、不上传云端。
+
+![轻浮待办界面预览](docs/preview.png)
+
+> 界面预览使用内置示例数据；实际桌面版以无边框置顶浮窗运行，并收纳在右下角系统托盘。
+
+---
+
+## ✨ 为什么是「轻浮」待办？
+
+大多数待办应用的问题不是功能不够，而是**太重了**：打开它本身就需要一个决定。轻浮待办把记录成本压到最低：
+
+- **不占任务栏**：普通窗口要么最小化，要么占任务栏；轻浮待办从任务栏消失，只留一个托盘图标在右下角的 `^` 收纳区里。
+- **贴边隐身**：收起后只有 58px 宽的胶囊和待办数量角标，需要时点一下才展开。
+- **一句话录入**：时间写在自然语言里就行，不用点日期选择器、不用选时区。
+- **说完就记**：直接调用 Windows 自带的 `Win + H` 听写，不接第三方语音 API，也没有额外费用。
+- **纯本地数据**：所有内容都在自己的电脑上，关掉网络也能用。
+
+---
+
+## 🚀 功能亮点
+
+| 功能 | 说明 |
+| --- | --- |
+| 🧲 贴边悬浮胶囊 | 收起时贴靠屏幕右侧，始终置顶；可拖动小横条调整停靠高度 |
+| 🪟 毛玻璃待办面板 | 展开后显示输入框、实时解析预览、筛选标签和任务列表 |
+| 🗣️ 自然语言时间解析 | 支持「明天下午 3 点半」「今晚 7 点」「下周三 14:30」「30 分钟后」等表达 |
+| 👀 实时解析预览 | 输入时直接显示识别出的时间与清理后的标题，按回车即可创建 |
+| 🎙️ Windows 原生语音听写 | 点击麦克风按钮，通过系统 `Win + H` 语音输入，无需 API Key |
+| 🗂️ 任务管理 | 全部 / 待办 / 已完成筛选、完成勾选、双击编辑、删除、一键清除已完成 |
+| ⏰ 状态提示 | 自动标记「已逾期」「今天」「明天」和具体日期，按时间自动排序 |
+| 🌗 深浅主题 | 一键切换浅色 / 深色毛玻璃外观，主题随设置持久化 |
+| 🧰 系统托盘收纳 | 不占任务栏；托盘左键展开 / 收起，右键退出程序 |
+| 🔒 本地持久化 | `todos.json` 保存任务，`settings.json` 保存主题与停靠位置 |
+| 🧱 单实例运行 | 重复启动不会出现多个浮窗；屏幕缩放与 DPI 自动适配 |
+
+---
+
+## 🗣️ 自然语言时间解析
+
+时间可以从句子里直接识别，并从标题中自动剔除：
+
+| 输入 | 识别结果 |
+| --- | --- |
+| `30分钟后 喝水休息一下` | 标题「喝水休息一下」，30 分钟后提醒 |
+| `今晚7点半 取快递` | 标题「取快递」，今天 19:30 |
+| `明天上午10点提交周报` | 标题「提交周报」，明天 10:00 |
+| `下周三 14:30 和设计师评审` | 标题「和设计师评审」，下周三 14:30 |
+| `后天下午3点 交实验报告` | 标题「交实验报告」，后天 15:00 |
+| `10月1日 交作业` | 标题「交作业」，10 月 1 日 09:00 |
+| `in 30 minutes stand up` | 标题「stand up」，30 分钟后 |
+| `tomorrow 10:00 submit report` | 标题「submit report」，明天 10:00 |
+
+也支持「今晚 / 明早 / 明晚 / 大后天」「这周 / 下周 / 下下周」「一刻钟 / 半小时 / N 小时后」「上午 / 下午 / 晚上」等常见组合。没有识别到时间时会创建一条「未设时间」的待办，之后可以手动编辑时间。
+
+---
+
+## 📦 快速开始
+
+### 环境要求
+
+- **系统**：Windows 10 1903+ 或 Windows 11
+- **运行时**：Microsoft Edge WebView2 Runtime（Windows 11 已内置；Windows 10 可从 [微软官网](https://developer.microsoft.com/microsoft-edge/webview2/) 安装）
+- **Python**：3.9 及以上，安装时勾选 `Add Python to PATH`
+
+### 启动方式
+
+```bash
+git clone https://github.com/AndN0r/qingfu-todo.git
+cd qingfu-todo
+pip install -r requirements.txt
+python app.py
+```
+
+也可以直接双击 **`启动浮窗.bat`**：它会自动检查并安装缺少的依赖，然后用 `pythonw` 启动，不会弹出黑色控制台窗口。
+
+首次运行会在当前目录自动生成：
+
+- `todos.json`：待办数据（初次运行会写入 3 条示例任务）
+- `settings.json`：主题与停靠高度
+
+这两个文件已加入 `.gitignore`，你的个人待办不会被提交到仓库。
+
+---
+
+## 🎮 使用说明
+
+| 操作 | 效果 |
+| --- | --- |
+| 点击右侧胶囊 | 展开待办面板 |
+| 点击面板右上角 `»` 或按 `Esc` | 收起为贴边胶囊 |
+| 按住标题栏空白处 / 胶囊小横条拖动 | 调整浮窗位置，松手自动记忆停靠高度 |
+| 输入内容后按 `Enter` 或点「添加」 | 创建待办并自动识别时间 |
+| 点击麦克风按钮 | 唤起 Windows `Win + H` 语音听写 |
+| 双击任务标题或点击铅笔图标 | 编辑标题和时间，可清空时间 |
+| 点击任务左侧圆圈 | 切换完成 / 未完成 |
+| 点击顶部标签 | 在「全部」「待办」「已完成」之间筛选 |
+| 左键点击托盘图标 | 展开 / 收起待办浮窗 |
+| 右键托盘图标 → 退出程序 | 完全退出应用 |
+| 点击右上角 × | 退出应用 |
+
+> **找不到托盘图标？** 点击任务栏右下角的 `^` 箭头，图标「轻浮待办」收纳在隐藏图标区中。也可以把它从 `^` 面板拖到任务栏上固定显示。
+
+**开机自启（可选）**：按 `Win + R` 输入 `shell:startup`，把 `启动浮窗.bat` 的快捷方式放进启动文件夹即可。
+
+---
+
+## 🏗️ 技术架构
+
+```mermaid
+flowchart LR
+    subgraph Renderer["渲染层 · ui.html"]
+        UI["毛玻璃界面<br/>自然语言时间解析<br/>交互与状态管理"]
+    end
+
+    subgraph Host["宿主层 · app.py"]
+        API["FloatingTodoApi<br/>pywebview JS Bridge"]
+        WIN["Win32 / ctypes<br/>DPI · Win+H · 任务栏隐藏"]
+        TRAY["pystray 托盘图标"]
+    end
+
+    DATA[("本地 JSON<br/>todos.json / settings.json")]
+    WEBVIEW["Microsoft Edge WebView2<br/>硬件加速渲染"]
+
+    UI <--> WEBVIEW
+    UI <-->|"window.pywebview.api"| API
+    API <--> DATA
+    API --> WIN
+    API --> TRAY
+```
+
+### 技术选型
+
+- **Python 3 + pywebview**：用系统自带的 Edge WebView2 承载界面，不需要打包 Chromium，也不用 Node.js 构建；窗口无边框、始终置顶，启动轻。
+- **纯 HTML / CSS / JavaScript**：所有界面和交互都集中在单文件 `ui.html` 中，零构建、零前端依赖。直接用浏览器打开 `ui.html` 也能预览（数据写入浏览器 `localStorage`）。
+- **自然语言解析器**：手写中文 + 简单英文时间解析，不依赖云端 NLP 或大模型，离线、即时、免费。
+- **ctypes + Win32 API**：通过 `GetWindowLongW` / `SetWindowLongW` 把窗口设为 `WS_EX_TOOLWINDOW` 并移除 `WS_EX_APPWINDOW`，让窗口从任务栏隐藏；通过 `keybd_event` 触发 `Win + H`。
+- **pystray + Pillow**：在右下角系统托盘创建图标和菜单，关闭任务栏入口后仍能随时唤出浮窗。
+- **原子写入**：JSON 先写 `.tmp` 再 `os.replace`，降低异常退出导致数据损坏的概率。
+
+### 项目结构
+
+```text
+qingfu-todo/
+├─ app.py              # pywebview 窗口宿主、JS API、Win32 原生能力、托盘
+├─ ui.html             # 界面、毛玻璃样式、时间解析与交互逻辑
+├─ icon.ico            # 应用与托盘图标
+├─ 启动浮窗.bat         # Windows 一键启动脚本
+├─ requirements.txt    # Python 依赖
+├─ docs/
+│  └─ preview.png      # 界面预览
+├─ LICENSE             # MIT
+└─ .gitignore
+```
+
+### 数据格式
+
+`todos.json` 是一个任务数组：
+
+```json
+[
+  {
+    "id": "t_1797668692590_7k85",
+    "title": "学习长除法",
+    "dueAt": 1797672292590,
+    "completed": false,
+    "createdAt": 1797668692590
+  }
+]
+```
+
+- `dueAt` 为毫秒时间戳，`null` 表示未设置时间。
+- `completedAt` 在任务完成后记录完成时间。
+
+---
+
+## 🛠️ 开发与自定义
+
+```bash
+# 安装依赖
+pip install -r requirements.txt
+
+# 调试启动（保留控制台输出）
+python app.py
+
+# 仅预览界面（不启动桌面窗口，数据写入 localStorage）
+start "" ui.html
+```
+
+- **改界面**：直接编辑 `ui.html`，刷新即可；桌面版重启后生效。
+- **改时间解析**：`ui.html` 中的 `parseTaskInput()`。
+- **改窗口尺寸**：`app.py` 顶部的 `PILL_W`、`PILL_H`、`PANEL_W`、`PANEL_H`。
+- **改托盘行为**：`app.py` 中的 `setup_tray()`。
+
+---
+
+## ❓ 常见问题
+
+**托盘里没有图标？**  
+点击任务栏右下角的 `^` 展开隐藏图标区。如果仍找不到，确认已安装 `pystray` 和 `Pillow`，并检查应用是否仍在运行。
+
+**按了麦克风没有反应？**  
+先确认 Windows 设置中开启了「语音输入 / 听写」并允许麦克风权限；也可以手动按 `Win + H` 测试系统听写是否正常工作。
+
+**窗口打不开或空白？**  
+通常是缺少 Microsoft Edge WebView2 Runtime。安装后重新启动即可。
+
+**不用 Python 可以吗？**  
+当前仓库提供源码运行方式；后续如需独立可执行文件，可用 PyInstaller 或 Nuitka 自行打包。
+
+---
+
+## 📄 License
+
+本项目基于 [MIT License](LICENSE) 开源，欢迎 Star、Fork 和提 Issue。
+
+如果轻浮待办让你的桌面清爽了一点，也欢迎分享给同样被臃肿待办软件折磨的朋友。

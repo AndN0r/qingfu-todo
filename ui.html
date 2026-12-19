@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>轻浮待办 · 桌面浮窗</title>
+<style>
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Hiragino Sans GB", "Noto Sans CJK SC", sans-serif;
+
+    /* Light Theme (exact v1 frosted-glass palette) */
+    --surface-bg: #f4f6fb;
+    --glass-bg: rgba(255, 255, 255, 0.88);
+    --glass-bg-strong: rgba(255, 255, 255, 0.96);
+    --glass-surface: rgba(248, 250, 255, 0.9);
+    --glass-surface-hover: #ffffff;
+    --glass-border: rgba(15, 23, 42, 0.08);
+    --glass-border-strong: rgba(15, 23, 42, 0.12);
+
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #94a3b8;
+    --divider: rgba(15, 23, 42, 0.07);
+
+    --accent: #5468ff;
+    --accent-hover: #4255e8;
+    --accent-soft: rgba(84, 104, 255, 0.11);
+    --accent-text: #3d4fd6;
+
+    --tag-overdue-bg: rgba(239, 68, 68, 0.11);
+    --tag-overdue-fg: #dc2626;
+    --tag-today-bg: rgba(84, 104, 255, 0.11);
+    --tag-today-fg: #3d4fd6;
+    --tag-tomorrow-bg: rgba(14, 165, 233, 0.12);
+    --tag-tomorrow-fg: #0284c7;
+    --tag-upcoming-bg: rgba(100, 116, 139, 0.11);
+    --tag-upcoming-fg: #475569;
+    --tag-none-bg: rgba(148, 163, 184, 0.13);
+    --tag-none-fg: #64748b;
+
+    --danger: #ef4444;
+    --danger-soft: rgba(239, 68, 68, 0.1);
+    --input-bg: #ffffff;
+    --toast-bg: rgba(15, 23, 42, 0.9);
+    --toast-fg: #f8fafc;
+    --card-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.07);
+    --ambient-1: rgba(99, 102, 241, 0.09);
+    --ambient-2: rgba(56, 189, 248, 0.08);
+  }
+
+  [data-theme="dark"] {
+    --surface-bg: #111827;
+    --glass-bg: rgba(22, 30, 49, 0.92);
+    --glass-bg-strong: rgba(27, 36, 58, 0.98);
+    --glass-surface: rgba(255, 255, 255, 0.045);
+    --glass-surface-hover: rgba(255, 255, 255, 0.085);
+    --glass-border: rgba(255, 255, 255, 0.09);
+    --glass-border-strong: rgba(255, 255, 255, 0.14);
+
+    --text-primary: #f1f5f9;
+    --text-secondary: #cbd5e1;
+    --text-muted: #64748b;
+    --divider: rgba(255, 255, 255, 0.08);
+
+    --accent: #7384ff;
+    --accent-hover: #8998ff;
+    --accent-soft: rgba(115, 132, 255, 0.16);
+    --accent-text: #a5b4fc;
+
+    --tag-overdue-bg: rgba(248, 113, 113, 0.16);
+    --tag-overdue-fg: #fca5a5;
+    --tag-today-bg: rgba(115, 132, 255, 0.18);
+    --tag-today-fg: #a5b4fc;
+    --tag-tomorrow-bg: rgba(56, 189, 248, 0.16);
+    --tag-tomorrow-fg: #7dd3fc;
+    --tag-upcoming-bg: rgba(148, 163, 184, 0.15);
+    --tag-upcoming-fg: #cbd5e1;
+    --tag-none-bg: rgba(148, 163, 184, 0.12);
+    --tag-none-fg: #94a3b8;
+
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.14);
+    --input-bg: rgba(15, 23, 42, 0.65);
+    --toast-bg: rgba(241, 245, 249, 0.94);
+    --toast-fg: #0f172a;
+    --card-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.25);
+    --ambient-1: rgba(99, 102, 241, 0.12);
+    --ambient-2: rgba(14, 165, 233, 0.08);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    color: var(--text-primary);
+    background: var(--surface-bg);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  /* Native drag region for pywebview */
+  .pywebview-drag-region {
+    cursor: grab;
+  }
+  .pywebview-drag-region:active {
+    cursor: grabbing;
+  }
+
+  /* ==============================
+     COLLAPSED EDGE PILL VIEW
+     ============================== */
+  .pill-view {
+    width: 100%;
+    height: 100%;
+    background:
+      radial-gradient(circle at 0% 0%, var(--ambient-1), transparent 70%),
+      var(--glass-bg-strong);
+    border-left: 1px solid var(--glass-border-strong);
+    border-top: 1px solid var(--glass-border);
+    border-bottom: 1px solid var(--glass-border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 12px 6px;
+    cursor: pointer;
+    transition: background 0.18s ease;
+  }
+
+  .pill-view:hover {
+    background:
+      radial-gradient(circle at 0% 0%, var(--ambient-1), transparent 70%),
+      var(--glass-surface-hover);
+  }
+
+  .pill-grip {
+    width: 24px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--text-muted);
+    opacity: 0.45;
+    margin-bottom: 2px;
+    transition: background 0.18s ease, opacity 0.18s ease;
+  }
+
+  .pill-view:hover .pill-grip {
+    background: var(--accent);
+    opacity: 0.85;
+  }
+
+  .pill-chevron {
+    color: var(--text-secondary);
+    display: grid;
+    place-items: center;
+    transition: transform 0.2s ease, color 0.18s ease;
+  }
+
+  .pill-view:hover .pill-chevron {
+    transform: translateX(-2px);
+    color: var(--accent-text);
+  }
+
+  .pill-label {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    color: var(--text-primary);
+    line-height: 1;
+  }
+
+  .pill-badge {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 3px 10px rgba(84, 104, 255, 0.35);
+    transition: background 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .pill-badge.zero {
+    background: var(--text-muted);
+    box-shadow: none;
+    opacity: 0.65;
+  }
+
+  /* ==============================
+     EXPANDED PANEL VIEW (Exact v1 UI)
+     ============================== */
+  .panel-view {
+    width: 100%;
+    height: 100%;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 12% 4%, var(--ambient-1), transparent 44%),
+      radial-gradient(circle at 92% 96%, var(--ambient-2), transparent 42%),
+      var(--glass-bg);
+    border: 1px solid var(--glass-border-strong);
+  }
+
+  body.expanded .pill-view {
+    display: none;
+  }
+
+  body.expanded .panel-view {
+    display: flex;
+  }
+
+  /* Standalone browser preview fallback (no pywebview) */
+  body.browser-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background:
+      radial-gradient(circle at 18% 20%, rgba(99, 102, 241, 0.16), transparent 48%),
+      radial-gradient(circle at 82% 76%, rgba(56, 189, 248, 0.16), transparent 46%),
+      var(--surface-bg);
+  }
+  body.browser-preview .panel-view {
+    display: flex;
+    width: min(408px, 100%);
+    height: min(610px, calc(100vh - 40px));
+    border-radius: 20px;
+    box-shadow: 0 24px 60px -16px rgba(15, 23, 42, 0.22);
+  }
+  body.browser-preview .pill-view {
+    display: none;
+  }
+
+  /* Header */
+  .drawer-header {
+    padding: 15px 16px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--divider);
+    flex-shrink: 0;
+  }
+
+  .drawer-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .drawer-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .title-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .drawer-subtitle {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .icon-btn:hover {
+    background: var(--glass-surface-hover);
+    color: var(--text-primary);
+    border-color: var(--divider);
+  }
+
+  .icon-btn.close:hover {
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-color: transparent;
+  }
+
+  /* Composer */
+  .composer-section {
+    padding: 13px 15px 10px;
+    flex-shrink: 0;
+  }
+
+  .composer-box {
+    background: var(--input-bg);
+    border: 1px solid var(--glass-border-strong);
+    border-radius: 15px;
+    padding: 7px 7px 7px 13px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow: var(--card-shadow);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .composer-box:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .composer-box.listening {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft), 0 0 16px rgba(84, 104, 255, 0.22);
+  }
+
+  .task-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 13.5px;
+    color: var(--text-primary);
+    outline: none;
+    line-height: 1.4;
+    user-select: text;
+  }
+
+  .task-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .mic-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--divider);
+    background: var(--glass-surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    transition: all 0.18s ease;
+  }
+
+  .mic-btn:hover {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    border-color: transparent;
+  }
+
+  .mic-btn.listening {
+    background: var(--accent);
+    color: #fff;
+    border-color: transparent;
+    animation: micPulse 1.3s ease-out infinite;
+  }
+
+  @keyframes micPulse {
+    0% { box-shadow: 0 0 0 0 rgba(84, 104, 255, 0.45); }
+    70% { box-shadow: 0 0 0 8px rgba(84, 104, 255, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(84, 104, 255, 0); }
+  }
+
+  .submit-btn {
+    height: 34px;
+    padding: 0 13px;
+    border-radius: 10px;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.16s ease, transform 0.1s ease;
+  }
+
+  .submit-btn:hover {
+    background: var(--accent-hover);
+  }
+
+  .submit-btn:active {
+    transform: scale(0.96);
+  }
+
+  /* Live Parse Preview */
+  .parse-preview {
+    margin-top: 8px;
+    padding: 7px 11px;
+    border-radius: 11px;
+    background: var(--glass-surface);
+    border: 1px dashed var(--glass-border-strong);
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .parse-preview.visible {
+    display: flex;
+  }
+
+  .preview-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .preview-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .preview-pill.has-time {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .preview-pill.no-time {
+    background: var(--tag-none-bg);
+    color: var(--tag-none-fg);
+  }
+
+  .preview-title {
+    color: var(--text-primary);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .preview-hint {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  /* Quick Example Chips */
+  .quick-chips {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .quick-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .quick-chip {
+    border: 1px solid var(--divider);
+    background: var(--glass-surface);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+  }
+
+  .quick-chip:hover {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    border-color: transparent;
+  }
+
+  /* Filter Bar */
+  .filter-bar {
+    padding: 4px 15px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--divider);
+    flex-shrink: 0;
+  }
+
+  .filter-tabs {
+    display: inline-flex;
+    background: var(--glass-surface);
+    border: 1px solid var(--divider);
+    border-radius: 11px;
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .filter-tab {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.16s ease;
+  }
+
+  .filter-tab.active {
+    background: var(--glass-bg-strong);
+    color: var(--text-primary);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    font-weight: 600;
+  }
+
+  .tab-count {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .filter-tab.active .tab-count {
+    color: var(--accent-text);
+  }
+
+  .clear-completed-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 8px;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+
+  .clear-completed-btn:hover {
+    color: var(--danger);
+    background: var(--danger-soft);
+  }
+
+  /* Task List */
+  .task-list-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 11px 13px 14px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--divider) transparent;
+  }
+
+  .task-list-container::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  .task-list-container::-webkit-scrollbar-thumb {
+    background: var(--divider);
+    border-radius: 99px;
+  }
+
+  .task-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    list-style: none;
+  }
+
+  .section-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 9px 4px 2px;
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .section-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--divider);
+  }
+
+  .task-card {
+    background: var(--glass-surface-hover);
+    border: 1px solid var(--glass-border);
+    border-radius: 13px;
+    padding: 11px 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    box-shadow: var(--card-shadow);
+    transition: border-color 0.16s ease, transform 0.18s ease, opacity 0.18s ease;
+  }
+
+  .task-card:hover {
+    border-color: var(--glass-border-strong);
+  }
+
+  .task-card.completed {
+    opacity: 0.6;
+  }
+
+  .task-card.removing {
+    opacity: 0;
+    transform: translateX(18px) scale(0.97);
+  }
+
+  .task-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.8px solid var(--text-muted);
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    margin-top: 2px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    transition: all 0.16s ease;
+  }
+
+  .task-check:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .task-card.completed .task-check {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+
+  .task-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .task-title {
+    font-size: 13.5px;
+    line-height: 1.42;
+    color: var(--text-primary);
+    font-weight: 500;
+    word-break: break-word;
+    cursor: text;
+    user-select: text;
+  }
+
+  .task-card.completed .task-title {
+    text-decoration: line-through;
+    color: var(--text-muted);
+  }
+
+  .task-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .status-tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    line-height: 1.3;
+  }
+
+  .status-tag.overdue { background: var(--tag-overdue-bg); color: var(--tag-overdue-fg); }
+  .status-tag.today { background: var(--tag-today-bg); color: var(--tag-today-fg); }
+  .status-tag.tomorrow { background: var(--tag-tomorrow-bg); color: var(--tag-tomorrow-fg); }
+  .status-tag.upcoming { background: var(--tag-upcoming-bg); color: var(--tag-upcoming-fg); }
+  .status-tag.none { background: var(--tag-none-bg); color: var(--tag-none-fg); }
+
+  .time-text {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .task-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity 0.14s ease;
+    flex-shrink: 0;
+  }
+
+  .task-card:hover .task-actions,
+  .task-card:focus-within .task-actions {
+    opacity: 1;
+  }
+
+  .mini-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: all 0.14s ease;
+  }
+
+  .mini-btn:hover {
+    background: var(--glass-surface);
+    color: var(--text-primary);
+  }
+
+  .mini-btn.delete:hover {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  /* Inline Edit */
+  .edit-form {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .edit-input {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--accent);
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    user-select: text;
+  }
+
+  .edit-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .edit-datetime {
+    flex: 1;
+    min-width: 165px;
+    padding: 5px 8px;
+    border-radius: 9px;
+    border: 1px solid var(--divider);
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+  }
+
+  .edit-btn {
+    border: none;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .edit-btn.save { background: var(--accent); color: #fff; }
+  .edit-btn.ghost { background: var(--glass-surface); color: var(--text-secondary); }
+
+  /* Empty State */
+  .empty-state {
+    padding: 36px 18px;
+    text-align: center;
+    color: var(--text-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .empty-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 15px;
+    background: var(--glass-surface);
+    border: 1px solid var(--divider);
+    display: grid;
+    place-items: center;
+  }
+
+  .empty-state p {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* Footer */
+  .drawer-footer {
+    padding: 8px 15px;
+    border-top: 1px solid var(--divider);
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  /* Toast */
+  .toast-container {
+    position: fixed;
+    bottom: 38px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+    max-width: calc(100vw - 24px);
+  }
+
+  .toast {
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--toast-bg);
+    color: var(--toast-fg);
+    font-size: 12px;
+    font-weight: 500;
+    box-shadow: 0 10px 26px -8px rgba(0, 0, 0, 0.35);
+    animation: toastIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateY(8px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+</style>
+</head>
+<body>
+  <!-- Collapsed Floating Edge Pill -->
+  <div class="pill-view" id="pillView" role="button" tabindex="0" aria-label="展开待办浮窗">
+    <span class="pill-grip pywebview-drag-region" id="pillGrip" title="拖动调整停靠高度"></span>
+    <span class="pill-chevron" aria-hidden="true">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </span>
+    <span class="pill-label">待办</span>
+    <span class="pill-badge" id="pillBadge">0</span>
+  </div>
+
+  <!-- Expanded Modern Frosted-Glass Panel (v1 design) -->
+  <aside class="panel-view" id="panelView" aria-label="待办事项面板">
+    <div class="drawer-header">
+      <div class="drawer-title-group pywebview-drag-region" id="headerDragArea" title="按住此处可拖动浮窗位置">
+        <div class="drawer-title">
+          <span class="title-dot"></span>
+          <span>待办清单</span>
+        </div>
+        <div class="drawer-subtitle" id="drawerStats">共 0 项 · 待办 0 项</div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="themeBtn" type="button" title="切换浅色/深色主题" aria-label="切换主题">
+          <span id="themeIcon"></span>
+        </button>
+        <button class="icon-btn" id="collapseBtn" type="button" title="收起到右侧边缘 (Esc)" aria-label="收起浮窗">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
+        </button>
+        <button class="icon-btn close" id="closeBtn" type="button" title="退出程序" aria-label="退出程序">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <section class="composer-section">
+      <form class="composer-box" id="composerForm" autocomplete="off">
+        <input
+          type="text"
+          class="task-input"
+          id="taskInput"
+          placeholder="例如：明天下午3点半和产品开会"
+          aria-label="输入待办事项和时间"
+        />
+        <button class="mic-btn" id="micBtn" type="button" title="呼出 Windows 原生语音听写 (Win+H)" aria-label="语音输入">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <button class="submit-btn" type="submit" aria-label="添加待办">添加</button>
+      </form>
+
+      <div class="parse-preview" id="parsePreview" aria-live="polite">
+        <div class="preview-left">
+          <span class="preview-pill no-time" id="previewTimePill">未识别时间</span>
+          <span class="preview-title" id="previewTitle"></span>
+        </div>
+        <span class="preview-hint">回车创建</span>
+      </div>
+
+      <div class="quick-chips" aria-label="快捷示例">
+        <button type="button" class="quick-chip" data-sample="30分钟后 喝水休息一下">30分钟后 喝水</button>
+        <button type="button" class="quick-chip" data-sample="今天晚上7点半去取快递">今晚7点半 取快递</button>
+        <button type="button" class="quick-chip" data-sample="明天上午10点提交周报">明天上午10点 周报</button>
+        <button type="button" class="quick-chip" data-sample="下周三 14:30 和设计师评审">下周三 14:30 评审</button>
+      </div>
+    </section>
+
+    <div class="filter-bar">
+      <div class="filter-tabs" role="tablist" aria-label="筛选待办">
+        <button type="button" class="filter-tab active" data-filter="all" role="tab" aria-selected="true">
+          全部 <span class="tab-count" id="countAll">0</span>
+        </button>
+        <button type="button" class="filter-tab" data-filter="active" role="tab" aria-selected="false">
+          待办 <span class="tab-count" id="countActive">0</span>
+        </button>
+        <button type="button" class="filter-tab" data-filter="completed" role="tab" aria-selected="false">
+          已完成 <span class="tab-count" id="countCompleted">0</span>
+        </button>
+      </div>
+      <button type="button" class="clear-completed-btn" id="clearCompletedBtn" style="display:none;">清除已完成</button>
+    </div>
+
+    <div class="task-list-container">
+      <ul class="task-list" id="taskList"></ul>
+    </div>
+
+    <div class="drawer-footer">
+      <span>点击麦克风呼出 Win+H · 双击任务编辑</span>
+      <span id="storageBadge">本地同步</span>
+    </div>
+  </aside>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEYS = {
+    tasks: 'floating_todo_tasks_v2',
+    theme: 'floating_todo_theme_v2'
+  };
+
+  function safeLocalGet(k, fallback = null) {
+    try { const v = localStorage.getItem(k); return v === null ? fallback : v; } catch { return fallback; }
+  }
+  function safeLocalSet(k, v) {
+    try { localStorage.setItem(k, v); } catch {}
+  }
+
+  function hasPyWebView() {
+    return typeof window !== 'undefined' && window.pywebview && window.pywebview.api;
+  }
+
+  // ---- State ----
+  let tasks = [];
+  let currentFilter = 'all';
+  let editingId = null;
+  let currentTheme = 'light';
+  let isExpanded = false;
+  let saveTimer = null;
+
+  const el = {
+    pillView: document.getElementById('pillView'),
+    pillGrip: document.getElementById('pillGrip'),
+    pillBadge: document.getElementById('pillBadge'),
+    headerDragArea: document.getElementById('headerDragArea'),
+    drawerStats: document.getElementById('drawerStats'),
+    themeBtn: document.getElementById('themeBtn'),
+    themeIcon: document.getElementById('themeIcon'),
+    collapseBtn: document.getElementById('collapseBtn'),
+    closeBtn: document.getElementById('closeBtn'),
+    composerForm: document.getElementById('composerForm'),
+    taskInput: document.getElementById('taskInput'),
+    micBtn: document.getElementById('micBtn'),
+    parsePreview: document.getElementById('parsePreview'),
+    previewTimePill: document.getElementById('previewTimePill'),
+    previewTitle: document.getElementById('previewTitle'),
+    filterTabs: document.querySelectorAll('.filter-tab'),
+    countAll: document.getElementById('countAll'),
+    countActive: document.getElementById('countActive'),
+    countCompleted: document.getElementById('countCompleted'),
+    clearCompletedBtn: document.getElementById('clearCompletedBtn'),
+    taskList: document.getElementById('taskList'),
+    storageBadge: document.getElementById('storageBadge'),
+    toastContainer: document.getElementById('toastContainer')
+  };
+
+  const SUN_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+  const MOON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  const CHECK_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  const EDIT_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+  const TRASH_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+  const WEEKDAYS_CN = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+  function showToast(msg, duration = 2400) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = msg;
+    el.toastContainer.appendChild(t);
+    setTimeout(() => {
+      t.style.opacity = '0';
+      t.style.transform = 'translateY(6px)';
+      t.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+      setTimeout(() => t.remove(), 220);
+    }, duration);
+  }
+
+  function applyTheme(theme) {
+    currentTheme = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', currentTheme);
+    el.themeIcon.innerHTML = currentTheme === 'dark' ? SUN_SVG : MOON_SVG;
+    safeLocalSet(STORAGE_KEYS.theme, currentTheme);
+    if (hasPyWebView()) {
+      window.pywebview.api.save_settings({ theme: currentTheme }).catch(() => {});
+    }
+  }
+
+  function toggleTheme() {
+    applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+  }
+
+  // ---- Drawer open / collapse (zero resize lag) ----
+  async function setExpanded(open) {
+    isExpanded = Boolean(open);
+    if (hasPyWebView()) {
+      try {
+        await window.pywebview.api.set_expanded(isExpanded);
+      } catch {}
+    }
+    document.body.classList.toggle('expanded', isExpanded);
+    if (isExpanded) {
+      setTimeout(() => el.taskInput.focus(), 60);
+    }
+  }
+
+  // ---- Voice Input (Windows native Win+H via pywebview bridge) ----
+  async function handleVoiceClick() {
+    el.taskInput.focus();
+    el.micBtn.classList.add('listening');
+    el.composerForm.classList.add('listening');
+    setTimeout(() => {
+      el.micBtn.classList.remove('listening');
+      el.composerForm.classList.remove('listening');
+    }, 1400);
+
+    if (hasPyWebView()) {
+      try {
+        const res = await window.pywebview.api.trigger_voice();
+        if (res && res.ok) {
+          showToast('已呼出 Win + H 听写，说完按 Enter 创建');
+        } else {
+          showToast('请在 Windows 上使用原生 Win + H 语音听写');
+        }
+      } catch {
+        showToast('未能触发 Win + H，请直接打字或手动按 Win + H');
+      }
+      return;
+    }
+
+    // Browser preview fallback using Web Speech API if available
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      showToast('桌面版点击可呼出 Win + H；当前浏览器不支持语音识别');
+      return;
+    }
+    try {
+      const rec = new SR();
+      rec.lang = 'zh-CN';
+      rec.interimResults = true;
+      rec.onresult = (ev) => {
+        let txt = '';
+        for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
+        el.taskInput.value = txt.trim();
+        updateLivePreview();
+      };
+      rec.onerror = () => showToast('浏览器语音不可用，请直接打字输入');
+      rec.start();
+    } catch {
+      showToast('浏览器语音启动失败，请直接打字输入');
+    }
+  }
+
+  // ---- Natural-language Chinese + Simple English time parser ----
+  function cnNumToInt(str) {
+    if (!str) return NaN;
+    if (/^\d+$/.test(str)) return parseInt(str, 10);
+    const digits = { '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '俩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+    if (str === '十') return 10;
+    if (str.length === 2 && str[0] === '十') return 10 + (digits[str[1]] ?? 0);
+    if (str.length === 2 && str[1] === '十') return (digits[str[0]] ?? 0) * 10;
+    if (str.length === 3 && str[1] === '十') return (digits[str[0]] ?? 0) * 10 + (digits[str[2]] ?? 0);
+    if (str.length === 1 && str in digits) return digits[str];
+    return NaN;
+  }
+
+  function weekdayCharToNum(ch) {
+    return { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 0 }[ch];
+  }
+
+  function parseTaskInput(raw, baseNow = new Date()) {
+    const original = (raw || '').trim();
+    if (!original) return { title: '', dueAt: null, hasTime: false };
+
+    let working = original;
+    const now = new Date(baseNow.getTime());
+    let hasDate = false, hasClock = false, relativeUsed = false, period = null;
+    let targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    let hour = null, minute = 0;
+
+    function stripMatch(regex, onMatch) {
+      working = working.replace(regex, (...args) => onMatch(...args) === false ? args[0] : ' ');
+    }
+
+    // Relative offsets
+    stripMatch(/半个?小时(?:之?后|后)/, () => {
+      const d = new Date(now.getTime() + 30 * 60000);
+      targetDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      hour = d.getHours(); minute = d.getMinutes(); hasDate = hasClock = relativeUsed = true;
+    });
+    if (!relativeUsed) stripMatch(/一刻钟(?:之?后|后)/, () => {
+      const d = new Date(now.getTime() + 15 * 60000);
+      targetDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      hour = d.getHours(); minute = d.getMinutes(); hasDate = hasClock = relativeUsed = true;
+    });
+    if (!relativeUsed) stripMatch(/([零〇一二两三四五六七八九十\d]+)\s*分钟(?:之?后|后)/, (_, nStr) => {
+      const n = cnNumToInt(nStr);
+      if (isNaN(n) || n < 0 || n > 1440) return false;
+      const d = new Date(now.getTime() + n * 60000);
+      targetDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      hour = d.getHours(); minute = d.getMinutes(); hasDate = hasClock = relativeUsed = true;
+    });
+    if (!relativeUsed) stripMatch(/([零〇一二两三四五六七八九十\d]+)\s*个?小时(?:之?后|后)/, (_, nStr) => {
+      const n = cnNumToInt(nStr);
+      if (isNaN(n) || n < 0 || n > 240) return false;
+      const d = new Date(now.getTime() + n * 3600000);
+      targetDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      hour = d.getHours(); minute = d.getMinutes(); hasDate = hasClock = relativeUsed = true;
+    });
+    if (!relativeUsed) stripMatch(/([零〇一二两三四五六七八九十\d]+)\s*天(?:之?后|后)/, (_, nStr) => {
+      const n = cnNumToInt(nStr);
+      if (isNaN(n) || n < 0 || n > 365) return false;
+      targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
+      hasDate = relativeUsed = true;
+    });
+    if (!relativeUsed) stripMatch(/\bin\s+(\d+)\s*(min|mins|minute|minutes|hr|hrs|hour|hours|day|days)\b/i, (_, nStr, unit) => {
+      const n = parseInt(nStr, 10), u = unit.toLowerCase();
+      const mult = u.startsWith('min') ? 60000 : u.startsWith('h') ? 3600000 : 86400000;
+      const d = new Date(now.getTime() + n * mult);
+      targetDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      if (!u.startsWith('d')) { hour = d.getHours(); minute = d.getMinutes(); hasClock = true; }
+      hasDate = relativeUsed = true;
+    });
+
+    // Explicit M月D日/号
+    if (!hasDate) stripMatch(/(?:(\d{4})\s*年\s*)?([01]?\d)\s*月\s*([0-3]?\d)\s*[日号]/, (_, yStr, mStr, dStr) => {
+      const year = yStr ? parseInt(yStr, 10) : now.getFullYear();
+      const month = parseInt(mStr, 10) - 1, day = parseInt(dStr, 10);
+      if (month < 0 || month > 11 || day < 1 || day > 31) return false;
+      const candidate = new Date(year, month, day);
+      if (!yStr && candidate < new Date(now.getFullYear(), now.getMonth(), now.getDate())) candidate.setFullYear(year + 1);
+      targetDate = candidate; hasDate = true;
+    });
+
+    function mapPeriod(p) {
+      if (p === '凌晨') return 'dawn';
+      if (['早上', '早晨', '清晨', '上午'].includes(p)) return 'morning';
+      if (p === '中午') return 'noon';
+      if (p === '下午') return 'afternoon';
+      if (['傍晚', '晚上', '夜间', '夜里'].includes(p)) return 'evening';
+      return null;
+    }
+
+    stripMatch(/(大后天|后天|明天|明日|今天|今日)(?:的)?(凌晨|早上|早晨|清晨|上午|中午|下午|傍晚|晚上|夜间|夜里)?/, (_, dw, pw) => {
+      if (!hasDate) {
+        const off = { '今天': 0, '今日': 0, '明天': 1, '明日': 1, '后天': 2, '大后天': 3 }[dw];
+        targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off);
+        hasDate = true;
+      }
+      if (pw) period = mapPeriod(pw);
+    });
+
+    stripMatch(/(今晚|今早|今午|明早|明晚|明午)/, (_, w) => {
+      if (!hasDate) {
+        targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (w.startsWith('今') ? 0 : 1));
+        hasDate = true;
+      }
+      period = w.endsWith('早') ? 'morning' : w.endsWith('午') ? 'noon' : 'evening';
+    });
+
+    stripMatch(/\b(today|tomorrow|tonight)\b/i, (_, w) => {
+      const lw = w.toLowerCase();
+      if (!hasDate) {
+        targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (lw === 'tomorrow' ? 1 : 0));
+        hasDate = true;
+      }
+      if (lw === 'tonight') period = 'evening';
+    });
+
+    if (!hasDate) stripMatch(/(下下|下|这|本)?(?:周|星期|礼拜)([一二三四五六日天1-7])/, (_, prefix, ch) => {
+      const tgt = weekdayCharToNum(ch);
+      if (tgt === undefined) return false;
+      const curMon = now.getDay() === 0 ? 7 : now.getDay();
+      const tgtMon = tgt === 0 ? 7 : tgt;
+      let diff = tgtMon - curMon;
+      if (prefix === '下下') diff += 14;
+      else if (prefix === '下') diff += 7;
+      else if (prefix !== '这' && prefix !== '本' && diff <= 0) diff += 7;
+      targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
+      hasDate = true;
+    });
+
+    stripMatch(/(凌晨|早上|早晨|清晨|上午|中午|下午|傍晚|晚上|夜间|夜里)/, (_, p) => { period = mapPeriod(p); });
+
+    if (!hasClock) stripMatch(/(?:^|\s|[^\d])(\d{1,2})[:：]([0-5]\d)\s*(am|pm)?\b/i, (_, hStr, mStr, ampm) => {
+      let h = parseInt(hStr, 10), m = parseInt(mStr, 10);
+      if (h < 0 || h > 23 || m < 0 || m > 59) return false;
+      if (ampm) {
+        const isPm = ampm.toLowerCase() === 'pm';
+        if (isPm && h < 12) h += 12;
+        if (!isPm && h === 12) h = 0;
+      }
+      hour = h; minute = m; hasClock = true;
+    });
+
+    if (!hasClock) stripMatch(/([零〇一二两三四五六七八九十\d]{1,3})\s*[点时](?:\s*(半|一刻|三刻|整|([零〇一二两三四五六七八九十\d]{1,3})\s*分?))?/, (_, hStr, suffix, mStr) => {
+      const h = cnNumToInt(hStr);
+      if (isNaN(h) || h < 0 || h > 24) return false;
+      let m = 0;
+      if (suffix === '半') m = 30;
+      else if (suffix === '一刻') m = 15;
+      else if (suffix === '三刻') m = 45;
+      else if (mStr) {
+        const pm = cnNumToInt(mStr);
+        if (!isNaN(pm) && pm >= 0 && pm <= 59) m = pm;
+      }
+      hour = h === 24 ? 0 : h; minute = m; hasClock = true;
+    });
+
+    if (hasClock && hour !== null) {
+      if ((period === 'afternoon' || period === 'evening') && hour >= 1 && hour <= 11) hour += 12;
+      else if (period === 'noon' && hour >= 1 && hour <= 5) hour += 12;
+      else if (period === 'morning' && hour === 12) hour = 0;
+    }
+    if (!hasClock && period) {
+      hour = { dawn: 6, morning: 9, noon: 12, afternoon: 15, evening: 20 }[period] ?? 9;
+      minute = 0; hasClock = true;
+    }
+
+    const hasTime = hasDate || hasClock;
+    let dueAt = null;
+    if (hasTime) {
+      const candidate = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate(), hour !== null ? hour : 9, hour !== null ? minute : 0, 0, 0);
+      if (!hasDate && hasClock && !relativeUsed && candidate.getTime() < now.getTime() - 60000) candidate.setDate(candidate.getDate() + 1);
+      dueAt = candidate.getTime();
+    }
+
+    let title = working
+      .replace(/[，,。；;：:、]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^(在|于|到|请|帮我|提醒我|记得|要|去|的)\s*/g, '')
+      .replace(/\s*(的|吧|啊|哦|呢)$/g, '')
+      .trim();
+
+    if (!title) title = hasTime ? '新待办事项' : original;
+    return { title, dueAt, hasTime };
+  }
+
+  function startOfDay(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+
+  function formatDueMeta(dueAt, completed = false) {
+    if (!dueAt) return { tag: 'none', tagLabel: '未设时间', timeLabel: '' };
+    const now = new Date(), due = new Date(dueAt);
+    const diffDays = Math.round((startOfDay(due) - startOfDay(now)) / 86400000);
+    const timeStr = `${String(due.getHours()).padStart(2, '0')}:${String(due.getMinutes()).padStart(2, '0')}`;
+    let desc = diffDays === 0 ? `今天 ${timeStr}` : diffDays === 1 ? `明天 ${timeStr}` : diffDays === 2 ? `后天 ${timeStr}` : diffDays === -1 ? `昨天 ${timeStr}` : `${due.getMonth() + 1}月${due.getDate()}日 ${timeStr}`;
+    if (completed) return { tag: 'upcoming', tagLabel: '已完成', timeLabel: desc };
+    if (dueAt < now.getTime()) return { tag: 'overdue', tagLabel: '已逾期', timeLabel: desc };
+    if (diffDays === 0) return { tag: 'today', tagLabel: '今天', timeLabel: timeStr };
+    if (diffDays === 1) return { tag: 'tomorrow', tagLabel: '明天', timeLabel: timeStr };
+    return { tag: 'upcoming', tagLabel: `${due.getMonth() + 1}/${due.getDate()}`, timeLabel: `${WEEKDAYS_CN[due.getDay()]} ${timeStr}` };
+  }
+
+  function toDatetimeLocalValue(ts) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  function seedSampleTasks() {
+    const now = new Date();
+    return [
+      { id: 'seed_1', title: '回复设计团队的界面评审消息', dueAt: new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1, 30).getTime(), completed: false, createdAt: now.getTime() - 3600000 },
+      { id: 'seed_2', title: '整理并提交本周项目周报', dueAt: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 10, 0).getTime(), completed: false, createdAt: now.getTime() - 7200000 },
+      { id: 'seed_3', title: '预约牙科常规洗牙', dueAt: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2, 15, 0).getTime(), completed: false, createdAt: now.getTime() - 10800000 }
+    ];
+  }
+
+  function persistTasks() {
+    safeLocalSet(STORAGE_KEYS.tasks, JSON.stringify(tasks));
+    if (hasPyWebView()) {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        window.pywebview.api.save_todos(tasks).catch(() => {});
+      }, 120);
+    }
+  }
+
+  function sortTasks(list) {
+    return [...list].sort((a, b) => {
+      if (a.completed !== b.completed) return a.completed ? 1 : -1;
+      if (!a.completed) {
+        const aHas = typeof a.dueAt === 'number' && !isNaN(a.dueAt);
+        const bHas = typeof b.dueAt === 'number' && !isNaN(b.dueAt);
+        if (aHas && bHas) return a.dueAt - b.dueAt;
+        if (aHas) return -1;
+        if (bHas) return 1;
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      }
+      return (b.completedAt || b.createdAt || 0) - (a.completedAt || a.createdAt || 0);
+    });
+  }
+
+  function updateLivePreview() {
+    const val = el.taskInput.value.trim();
+    if (!val) { el.parsePreview.classList.remove('visible'); return; }
+    const parsed = parseTaskInput(val);
+    el.parsePreview.classList.add('visible');
+    if (parsed.hasTime && parsed.dueAt) {
+      const meta = formatDueMeta(parsed.dueAt, false);
+      el.previewTimePill.className = 'preview-pill has-time';
+      el.previewTimePill.textContent = meta.timeLabel ? `${meta.tagLabel} ${meta.timeLabel}` : meta.tagLabel;
+    } else {
+      el.previewTimePill.className = 'preview-pill no-time';
+      el.previewTimePill.textContent = '未识别时间';
+    }
+    el.previewTitle.textContent = parsed.title;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function syncFilterTabs() {
+    el.filterTabs.forEach((btn) => {
+      const active = btn.dataset.filter === currentFilter;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+  }
+
+  function render() {
+    const total = tasks.length;
+    const activeCount = tasks.filter((t) => !t.completed).length;
+    const completedCount = total - activeCount;
+
+    el.countAll.textContent = String(total);
+    el.countActive.textContent = String(activeCount);
+    el.countCompleted.textContent = String(completedCount);
+    el.drawerStats.textContent = `共 ${total} 项 · 待办 ${activeCount} 项`;
+    el.pillBadge.textContent = String(activeCount);
+    el.pillBadge.classList.toggle('zero', activeCount === 0);
+    el.clearCompletedBtn.style.display = completedCount > 0 ? 'inline-flex' : 'none';
+
+    const filtered = sortTasks(tasks).filter((t) => currentFilter === 'active' ? !t.completed : currentFilter === 'completed' ? t.completed : true);
+    if (filtered.length === 0) {
+      const msg = currentFilter === 'completed' ? '还没有已完成的待办' : currentFilter === 'active' ? '太棒了，当前没有待办事项' : '清单还是空的，输入或点击麦克风添加一条';
+      el.taskList.innerHTML = `<li class="empty-state"><div class="empty-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div><p>${msg}</p></li>`;
+      return;
+    }
+
+    let html = '', addedDivider = false;
+    filtered.forEach((task) => {
+      if (currentFilter === 'all' && task.completed && !addedDivider) {
+        html += `<li class="section-divider">已完成 (${completedCount})</li>`;
+        addedDivider = true;
+      }
+      if (editingId === task.id) {
+        html += `
+          <li class="task-card" data-id="${escapeHtml(task.id)}">
+            <form class="edit-form" data-edit-id="${escapeHtml(task.id)}">
+              <input type="text" class="edit-input" name="title" value="${escapeHtml(task.title)}" maxlength="140" />
+              <div class="edit-row">
+                <input type="datetime-local" class="edit-datetime" name="dueAt" value="${toDatetimeLocalValue(task.dueAt)}" />
+                <button type="button" class="edit-btn ghost" data-clear-time="1">无时间</button>
+                <button type="button" class="edit-btn ghost" data-cancel-edit="1">取消</button>
+                <button type="submit" class="edit-btn save">保存</button>
+              </div>
+            </form>
+          </li>`;
+        return;
+      }
+      const meta = formatDueMeta(task.dueAt, task.completed);
+      html += `
+        <li class="task-card ${task.completed ? 'completed' : ''}" data-id="${escapeHtml(task.id)}">
+          <button type="button" class="task-check" data-action="toggle" aria-label="切换完成状态">${task.completed ? CHECK_SVG : ''}</button>
+          <div class="task-body">
+            <div class="task-title" data-action="edit-dbl" title="双击编辑">${escapeHtml(task.title)}</div>
+            <div class="task-meta">
+              <span class="status-tag ${meta.tag}">${escapeHtml(meta.tagLabel)}</span>
+              ${meta.timeLabel ? `<span class="time-text">${escapeHtml(meta.timeLabel)}</span>` : ''}
+            </div>
+          </div>
+          <div class="task-actions">
+            <button type="button" class="mini-btn" data-action="edit" title="编辑">${EDIT_SVG}</button>
+            <button type="button" class="mini-btn delete" data-action="delete" title="删除">${TRASH_SVG}</button>
+          </div>
+        </li>`;
+    });
+    el.taskList.innerHTML = html;
+    if (editingId) {
+      const inp = el.taskList.querySelector('.edit-input');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    }
+  }
+
+  function addTaskFromInput() {
+    const raw = el.taskInput.value.trim();
+    if (!raw) { showToast('请输入待办事项或点击麦克风说话'); el.taskInput.focus(); return; }
+    const parsed = parseTaskInput(raw);
+    tasks.push({ id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, title: parsed.title, dueAt: parsed.dueAt, completed: false, createdAt: Date.now() });
+    persistTasks();
+    el.taskInput.value = '';
+    updateLivePreview();
+    if (currentFilter === 'completed') { currentFilter = 'all'; syncFilterTabs(); }
+    render();
+    if (parsed.hasTime && parsed.dueAt) {
+      const m = formatDueMeta(parsed.dueAt, false);
+      showToast(`已创建：${m.tagLabel}${m.timeLabel ? ' ' + m.timeLabel : ''}`);
+    } else {
+      showToast('已创建待办（未识别时间）');
+    }
+  }
+
+  // ---- Wire Events ----
+  el.pillView.addEventListener('click', (e) => {
+    if (e.target === el.pillGrip) return;
+    setExpanded(true);
+  });
+  el.pillView.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(true); }
+  });
+  el.collapseBtn.addEventListener('click', () => setExpanded(false));
+  el.closeBtn.addEventListener('click', () => {
+    if (hasPyWebView()) window.pywebview.api.close_app();
+    else showToast('桌面版点击可退出程序');
+  });
+  el.themeBtn.addEventListener('click', toggleTheme);
+  el.micBtn.addEventListener('click', handleVoiceClick);
+  el.taskInput.addEventListener('input', updateLivePreview);
+  el.composerForm.addEventListener('submit', (e) => { e.preventDefault(); addTaskFromInput(); });
+
+  // Persist dragged Y position cleanly on mouseup (debounced, never on mousemove)
+  document.addEventListener('mouseup', () => {
+    if (hasPyWebView()) {
+      setTimeout(() => window.pywebview.api.save_window_y().catch(() => {}), 80);
+    }
+  });
+
+  document.querySelectorAll('.quick-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      el.taskInput.value = chip.dataset.sample || '';
+      updateLivePreview();
+      el.taskInput.focus();
+    });
+  });
+
+  el.filterTabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentFilter = btn.dataset.filter;
+      syncFilterTabs();
+      render();
+    });
+  });
+
+  el.clearCompletedBtn.addEventListener('click', () => {
+    const before = tasks.length;
+    tasks = tasks.filter((t) => !t.completed);
+    if (tasks.length < before) {
+      persistTasks();
+      render();
+      showToast(`已清除 ${before - tasks.length} 项已完成待办`);
+    }
+  });
+
+  el.taskList.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    const card = e.target.closest('.task-card');
+    if (!btn || !card) return;
+    const id = card.dataset.id;
+    if (btn.dataset.action === 'toggle') {
+      const t = tasks.find((x) => x.id === id);
+      if (t) { t.completed = !t.completed; t.completedAt = t.completed ? Date.now() : null; persistTasks(); render(); }
+    } else if (btn.dataset.action === 'delete') {
+      card.classList.add('removing');
+      setTimeout(() => { tasks = tasks.filter((x) => x.id !== id); if (editingId === id) editingId = null; persistTasks(); render(); }, 170);
+    } else if (btn.dataset.action === 'edit') {
+      editingId = id; render();
+    } else if (btn.dataset.clearTime) {
+      const dt = card.querySelector('.edit-datetime'); if (dt) dt.value = '';
+    } else if (btn.dataset.cancelEdit) {
+      editingId = null; render();
+    }
+  });
+
+  el.taskList.addEventListener('dblclick', (e) => {
+    const titleEl = e.target.closest('[data-action="edit-dbl"]');
+    const card = e.target.closest('.task-card');
+    if (!titleEl || !card) return;
+    editingId = card.dataset.id; render();
+  });
+
+  el.taskList.addEventListener('submit', (e) => {
+    const form = e.target.closest('.edit-form');
+    if (!form) return;
+    e.preventDefault();
+    const id = form.dataset.editId;
+    const t = tasks.find((x) => x.id === id);
+    if (!t) return;
+    const title = form.querySelector('[name="title"]').value.trim();
+    if (!title) { showToast('标题不能为空'); return; }
+    t.title = title;
+    const dueVal = form.querySelector('[name="dueAt"]').value;
+    t.dueAt = dueVal ? (isNaN(new Date(dueVal).getTime()) ? null : new Date(dueVal).getTime()) : null;
+    editingId = null; persistTasks(); render(); showToast('已更新待办');
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (editingId) { editingId = null; render(); }
+      else if (isExpanded && hasPyWebView()) setExpanded(false);
+    }
+  });
+
+  // ---- Init (works both in pywebview and standalone browser preview) ----
+  async function initData() {
+    if (hasPyWebView()) {
+      document.body.classList.remove('browser-preview');
+      el.storageBadge.textContent = 'todos.json';
+      try {
+        const settings = await window.pywebview.api.load_settings();
+        applyTheme(settings && settings.theme ? settings.theme : 'light');
+      } catch {
+        applyTheme('light');
+      }
+      try {
+        const loaded = await window.pywebview.api.load_todos();
+        tasks = Array.isArray(loaded) ? loaded : [];
+      } catch {
+        tasks = seedSampleTasks();
+      }
+    } else {
+      document.body.classList.add('browser-preview');
+      el.storageBadge.textContent = '浏览器预览';
+      applyTheme(safeLocalGet(STORAGE_KEYS.theme, 'light'));
+      const raw = safeLocalGet(STORAGE_KEYS.tasks, null);
+      if (raw === null) {
+        tasks = seedSampleTasks();
+        safeLocalSet(STORAGE_KEYS.tasks, JSON.stringify(tasks));
+      } else {
+        try { tasks = JSON.parse(raw) || []; } catch { tasks = []; }
+      }
+    }
+    render();
+  }
+
+  window.addEventListener('pywebviewready', initData);
+  // Fallback init for standalone browser preview
+  setTimeout(() => {
+    if (!hasPyWebView()) initData();
+  }, 60);
+
+  setInterval(() => { if (!editingId) render(); }, 60000);
+})();
+</script>
+</body>
+</html>
