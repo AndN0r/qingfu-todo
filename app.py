@@ -4,6 +4,8 @@
 v3.1 修复：
   - 彻底移除 WebView2 透明窗口（transparent=False），避免 Windows 下渲染成纯黑矩形底框
   - 窗口背景色严格同步深浅主题，并用 Win32 SetWindowRgn 原生裁切左侧圆角
+  - 显式设置 min_size=(56,140)，避免 pywebview 默认 200px 最小宽度把胶囊内容挤出屏幕
+  - 关闭 pywebview 的 DWM 阴影边框（shadow=False），消除圆角外侧的白色亮边
 v3 新增：
   - 后台到点提醒线程（每 10 秒检查一次），到点弹出 Windows 10/11 原生 Toast 通知（PowerShell WinRT，零额外依赖）
   - 严格去重（notified / notifiedAt 持久化到 todos.json），编辑时间到未来或取消完成自动重置
@@ -773,12 +775,14 @@ def main() -> None:
         js_api=api,
         width=PILL_W,
         height=PILL_H,
+        min_size=(PILL_W, PILL_H),
         x=x,
         y=y,
         resizable=False,
         frameless=True,
         on_top=True,
         transparent=False,
+        shadow=False,
         easy_drag=False,
         background_color=bg_color,
         text_select=True,
