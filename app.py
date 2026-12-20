@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-轻浮待办 v2 · Windows 原生桌面浮窗 (pywebview / Edge WebView2)
-特点：
-  - 100% 复用 v1 现代毛玻璃 HTML/CSS/JS 界面，告别 Tkinter 老旧外观
-  - 基于 Windows 内置 Edge WebView2 硬件加速渲染，60fps 流畅动画，零 GDI 重绘卡顿
-  - 展开/收起直接切换窗口尺寸，无逐帧 resize() 动画循环
-  - 点击麦克风按钮直接通过 ctypes 触发 Windows 原生 Win + H 语音听写（零 API 密钥）
-  - 数据自动保存到同目录 todos.json / settings.json
+轻浮待办 v3 · Windows 原生桌面浮窗 (pywebview / Edge WebView2)
+v3 新增：
+  - 后台到点提醒线程（每 10 秒检查一次），到点弹出 Windows 10/11 原生 Toast 通知（PowerShell WinRT，零额外依赖）
+  - 严格去重（notified / notifiedAt 持久化到 todos.json），编辑时间到未来或取消完成自动重置
+  - 点击右上角 × 或触发窗口关闭事件仅缩回右侧边缘胶囊，不杀进程，保持后台提醒常驻
+  - 仅通过右上角「···」菜单中的「彻底退出」（或可选系统托盘菜单）真正退出
 """
 
 from __future__ import annotations
@@ -15,11 +14,13 @@ import ctypes
 import datetime
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 UI_FILE = os.path.join(APP_DIR, "ui.html")
@@ -32,10 +33,15 @@ PILL_H = 148
 PANEL_W = 408
 PANEL_H = 610
 
+# 后台提醒轮询配置
+REMINDER_POLL_SECONDS = 10
+REMINDER_MISSED_WINDOW_MS = 5 * 60 * 1000  # 5 分钟内错过也会补发一次
+
 # Windows 虚拟键码
 VK_LWIN = 0x5B
 VK_H = 0x48
 KEYEVENTF_KEYUP = 0x0002
+CREATE_NO_WINDOW = 0x08000000
 
 
 def enable_dpi_awareness() -> None:
@@ -50,19 +56,12 @@ def enable_dpi_awareness() -> None:
             pass
 
 
-def get_primary_screen_size() -> tuple[int, int]:
-    """获取主屏幕逻辑宽高（pywebview 的坐标与尺寸按逻辑像素接收）"""
+def get_primary_screen_size() -> Tuple[int, int]:
+    """获取主屏幕逻辑宽高（优先 Windows user32）"""
     if sys.platform == "win32":
         try:
             user32 = ctypes.windll.user32
-            w, h = int(user32.GetSystemMetrics(0)), int(user32.GetSystemMetrics(1))
-            try:
-                dpi = int(user32.GetDpiForSystem())
-                if dpi > 96:
-                    return int(round(w * 96 / dpi)), int(round(h * 96 / dpi))
-            except Exception:
-                pass
-            return w, h
+            return int(user32.GetSystemMetrics(0)), int(user32.GetSystemMetrics(1))
         except Exception:
             pass
     return 1920, 1080
@@ -104,6 +103,8 @@ def seed_sample_tasks() -> List[Dict[str, Any]]:
             "title": "回复设计团队的界面评审消息",
             "dueAt": t1.timestamp() * 1000.0,
             "completed": False,
+            "notified": False,
+            "notifiedAt": None,
             "createdAt": base_ms - 3600_000,
             "completedAt": None,
         },
@@ -112,6 +113,8 @@ def seed_sample_tasks() -> List[Dict[str, Any]]:
             "title": "整理并提交本周项目周报",
             "dueAt": t2.timestamp() * 1000.0,
             "completed": False,
+            "notified": False,
+            "notifiedAt": None,
             "createdAt": base_ms - 7200_000,
             "completedAt": None,
         },
@@ -120,10 +123,152 @@ def seed_sample_tasks() -> List[Dict[str, Any]]:
             "title": "预约牙科常规洗牙",
             "dueAt": t3.timestamp() * 1000.0,
             "completed": False,
+            "notified": False,
+            "notifiedAt": None,
             "createdAt": base_ms - 10800_000,
             "completedAt": None,
         },
     ]
+
+
+# ---------------------------------------------------------------------------
+# 提醒筛选与去重核心逻辑（纯函数，便于单元测试）
+# ---------------------------------------------------------------------------
+def find_due_tasks(
+    tasks: List[Dict[str, Any]],
+    now_ms: float,
+    window_ms: float = REMINDER_MISSED_WINDOW_MS,
+) -> List[Dict[str, Any]]:
+    """
+    找出所有应立即弹出通知的待办任务：
+      - 未完成
+      - 未通知过 (notified is not True)
+      - 具有有效数值型 dueAt
+      - dueAt 落在 [now_ms - window_ms, now_ms] 窗口内
+    """
+    due_list: List[Dict[str, Any]] = []
+    lower_bound = now_ms - window_ms
+    for task in tasks:
+        if not isinstance(task, dict):
+            continue
+        if task.get("completed"):
+            continue
+        if task.get("notified") is True:
+            continue
+        due_at = task.get("dueAt")
+        if not isinstance(due_at, (int, float)) or isinstance(due_at, bool):
+            continue
+        if lower_bound <= float(due_at) <= now_ms:
+            due_list.append(task)
+    return due_list
+
+
+def mark_tasks_notified(tasks: List[Dict[str, Any]], task_ids: List[str], now_ms: float) -> bool:
+    """将指定任务标记为已通知，返回是否有变更"""
+    id_set = set(task_ids)
+    changed = False
+    for task in tasks:
+        if isinstance(task, dict) and task.get("id") in id_set and not task.get("notified"):
+            task["notified"] = True
+            task["notifiedAt"] = now_ms
+            changed = True
+    return changed
+
+
+def format_due_time_short(due_at_ms: Optional[float]) -> str:
+    if not isinstance(due_at_ms, (int, float)):
+        return "现在"
+    try:
+        dt = datetime.datetime.fromtimestamp(due_at_ms / 1000.0)
+        return dt.strftime("%H:%M")
+    except Exception:
+        return "现在"
+
+
+def _xml_escape(s: str) -> str:
+    return (
+        str(s)
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+        .replace("'", "&apos;")
+    )
+
+
+def _ps_single_quote(s: str) -> str:
+    return str(s).replace("'", "''")
+
+
+def build_toast_powershell_script(title: str, body: str, sound: bool = True) -> str:
+    """生成零依赖 Windows 10/11 WinRT Toast 通知 PowerShell 脚本"""
+    t_esc = _ps_single_quote(_xml_escape(title))
+    b_esc = _ps_single_quote(_xml_escape(body))
+    audio_xml = (
+        '<audio src="ms-winsoundevent:Notification.Reminder"/>'
+        if sound
+        else '<audio silent="true"/>'
+    )
+    return (
+        "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null;"
+        "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null;"
+        f"$template = '<toast><visual><binding template=\"ToastGeneric\"><text>{t_esc}</text><text>{b_esc}</text></binding></visual>{audio_xml}</toast>';"
+        "$xml = New-Object Windows.Data.Xml.Dom.XmlDocument;"
+        "$xml.LoadXml($template);"
+        "$toast = [Windows.UI.Notifications.ToastNotification]::new($xml);"
+        "$appId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe';"
+        "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId).Show($toast);"
+    )
+
+
+def send_windows_toast(title: str, body: str, sound: bool = True) -> bool:
+    """
+    在 Windows 上通过无黑框 PowerShell 调用 WinRT ToastNotificationManager 弹原生通知。
+    通过临时 UTF-8(BOM) .ps1 文件执行，避免中文经命令行传参乱码或 PowerShell 挂起。
+    非 Windows 环境或执行失败时安全返回 False。
+    """
+    if sys.platform != "win32":
+        return False
+    ps_script = build_toast_powershell_script(title, body, sound=sound)
+    script_path = None
+    try:
+        fd, script_path = tempfile.mkstemp(prefix="qingfu_toast_", suffix=".ps1")
+        with os.fdopen(fd, "w", encoding="utf-8-sig") as f:
+            f.write(ps_script)
+        subprocess.Popen(
+            [
+                "powershell.exe",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-WindowStyle",
+                "Hidden",
+                "-File",
+                script_path,
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL,
+            creationflags=CREATE_NO_WINDOW,
+        )
+        # 给 PowerShell 留出读取脚本的时间，随后清理临时文件
+        def _cleanup() -> None:
+            time.sleep(15)
+            try:
+                if script_path and os.path.exists(script_path):
+                    os.remove(script_path)
+            except Exception:
+                pass
+        threading.Thread(target=_cleanup, daemon=True).start()
+        return True
+    except Exception:
+        if script_path:
+            try:
+                os.remove(script_path)
+            except Exception:
+                pass
+        return False
 
 
 def send_win_h_hotkey() -> bool:
@@ -147,18 +292,32 @@ class FloatingTodoApi:
 
     def __init__(self, screen_w: int, screen_h: int) -> None:
         self._window = None
+        self._lock = threading.Lock()
+        self._stop_event = threading.Event()
+        self._allow_close = False
+        self._reminder_thread: Optional[threading.Thread] = None
+        self._tray = None
+
         self.screen_w = screen_w
         self.screen_h = screen_h
         self.panel_h = min(PANEL_H, max(460, screen_h - 90))
         self.is_expanded = False
-        self.tray_icon = None
 
         settings = load_json(SETTINGS_FILE, {})
         self.settings: Dict[str, Any] = {
-            "theme": settings.get("theme", "light"),
+            "theme": settings.get("theme", "light") if settings.get("theme") in ("light", "dark") else "light",
             "y_ratio": float(settings.get("y_ratio", 0.36)),
+            "reminders_enabled": bool(settings.get("reminders_enabled", True)),
+            "sound_enabled": bool(settings.get("sound_enabled", True)),
         }
         self._clamp_y_ratio()
+
+        if not os.path.exists(TODOS_FILE):
+            self._tasks: List[Dict[str, Any]] = seed_sample_tasks()
+            save_json(TODOS_FILE, self._tasks)
+        else:
+            loaded = load_json(TODOS_FILE, [])
+            self._tasks = loaded if isinstance(loaded, list) else []
 
     def attach_window(self, window: Any) -> None:
         self._window = window
@@ -166,14 +325,14 @@ class FloatingTodoApi:
     def _clamp_y_ratio(self) -> None:
         self.settings["y_ratio"] = max(0.08, min(0.82, float(self.settings.get("y_ratio", 0.36))))
 
-    def _collapsed_pos(self) -> tuple[int, int]:
+    def _collapsed_pos(self) -> Tuple[int, int]:
         y = int(self.screen_h * self.settings["y_ratio"])
         y = max(24, min(self.screen_h - PILL_H - 56, y))
         x = max(0, self.screen_w - PILL_W)
         return x, y
 
-    def _expanded_pos(self) -> tuple[int, int]:
-        pill_x, pill_y = self._collapsed_pos()
+    def _expanded_pos(self) -> Tuple[int, int]:
+        _, pill_y = self._collapsed_pos()
         y = pill_y - (self.panel_h - PILL_H) // 2
         y = max(24, min(self.screen_h - self.panel_h - 56, y))
         x = max(0, self.screen_w - PANEL_W - 10)
@@ -181,35 +340,39 @@ class FloatingTodoApi:
 
     # ---- 任务读写 ----
     def load_todos(self) -> List[Dict[str, Any]]:
-        if not os.path.exists(TODOS_FILE):
-            seeded = seed_sample_tasks()
-            save_json(TODOS_FILE, seeded)
-            return seeded
-        data = load_json(TODOS_FILE, [])
-        return data if isinstance(data, list) else []
+        with self._lock:
+            return [dict(t) for t in self._tasks]
 
     def save_todos(self, tasks: List[Dict[str, Any]]) -> bool:
         if not isinstance(tasks, list):
             return False
-        save_json(TODOS_FILE, tasks)
+        with self._lock:
+            self._tasks = [dict(t) for t in tasks if isinstance(t, dict)]
+            save_json(TODOS_FILE, self._tasks)
         return True
 
     # ---- 设置读写 ----
     def load_settings(self) -> Dict[str, Any]:
-        return dict(self.settings)
+        with self._lock:
+            return dict(self.settings)
 
-    def save_settings(self, new_settings: Dict[str, Any]) -> bool:
-        if isinstance(new_settings, dict):
-            if "theme" in new_settings and new_settings["theme"] in ("light", "dark"):
-                self.settings["theme"] = new_settings["theme"]
-            if "y_ratio" in new_settings:
-                try:
-                    self.settings["y_ratio"] = float(new_settings["y_ratio"])
-                    self._clamp_y_ratio()
-                except Exception:
-                    pass
-            save_json(SETTINGS_FILE, self.settings)
-        return True
+    def save_settings(self, new_settings: Dict[str, Any]) -> Dict[str, Any]:
+        with self._lock:
+            if isinstance(new_settings, dict):
+                if new_settings.get("theme") in ("light", "dark"):
+                    self.settings["theme"] = new_settings["theme"]
+                if "y_ratio" in new_settings:
+                    try:
+                        self.settings["y_ratio"] = float(new_settings["y_ratio"])
+                        self._clamp_y_ratio()
+                    except Exception:
+                        pass
+                if "reminders_enabled" in new_settings:
+                    self.settings["reminders_enabled"] = bool(new_settings["reminders_enabled"])
+                if "sound_enabled" in new_settings:
+                    self.settings["sound_enabled"] = bool(new_settings["sound_enabled"])
+                save_json(SETTINGS_FILE, self.settings)
+            return dict(self.settings)
 
     # ---- 窗口展开 / 收起（零逐帧动画 resize，彻底杜绝卡顿）----
     def set_expanded(self, expanded: bool) -> Dict[str, Any]:
@@ -222,13 +385,13 @@ class FloatingTodoApi:
                     win.resize(PANEL_W, self.panel_h)
                     win.move(x, y)
                 else:
-                    # 收起前记住当前窗口垂直比例
                     try:
                         cur_y = int(getattr(win, "y", 0))
                         center_y = cur_y + self.panel_h // 2 - PILL_H // 2
-                        self.settings["y_ratio"] = center_y / max(1, self.screen_h)
-                        self._clamp_y_ratio()
-                        save_json(SETTINGS_FILE, self.settings)
+                        with self._lock:
+                            self.settings["y_ratio"] = center_y / max(1, self.screen_h)
+                            self._clamp_y_ratio()
+                            save_json(SETTINGS_FILE, self.settings)
                     except Exception:
                         pass
                     x, y = self._collapsed_pos()
@@ -242,22 +405,81 @@ class FloatingTodoApi:
         return self.set_expanded(not self.is_expanded)
 
     def save_window_y(self) -> bool:
-        """在拖动结束后保存窗口停靠高度"""
         win = self._window
         if win is None:
             return False
         try:
             cur_y = int(getattr(win, "y", 0))
-            if self.is_expanded:
-                center_y = cur_y + self.panel_h // 2 - PILL_H // 2
-            else:
-                center_y = cur_y
-            self.settings["y_ratio"] = center_y / max(1, self.screen_h)
-            self._clamp_y_ratio()
-            save_json(SETTINGS_FILE, self.settings)
+            center_y = cur_y + self.panel_h // 2 - PILL_H // 2 if self.is_expanded else cur_y
+            with self._lock:
+                self.settings["y_ratio"] = center_y / max(1, self.screen_h)
+                self._clamp_y_ratio()
+                save_json(SETTINGS_FILE, self.settings)
             return True
         except Exception:
             return False
+
+    # ---- 到点提醒后台监控 ----
+    def start_reminder_watcher(self) -> None:
+        if self._reminder_thread and self._reminder_thread.is_alive():
+            return
+        self._stop_event.clear()
+        self._reminder_thread = threading.Thread(target=self._reminder_loop, daemon=True)
+        self._reminder_thread.start()
+
+    def stop_reminder_watcher(self) -> None:
+        self._stop_event.set()
+
+    def check_due_reminders_once(self, now_ms: Optional[float] = None) -> List[Dict[str, Any]]:
+        """执行一次到期检查、去重标记、保存并触发通知（便于单元测试）"""
+        ts = now_ms if now_ms is not None else time.time() * 1000.0
+        with self._lock:
+            if not self.settings.get("reminders_enabled", True):
+                return []
+            due = find_due_tasks(self._tasks, ts, REMINDER_MISSED_WINDOW_MS)
+            if not due:
+                return []
+            due_ids = [str(t.get("id")) for t in due]
+            mark_tasks_notified(self._tasks, due_ids, ts)
+            save_json(TODOS_FILE, self._tasks)
+            sound = bool(self.settings.get("sound_enabled", True))
+            fired = [dict(t) for t in due]
+
+        for task in fired:
+            title = "轻浮待办 · 到点提醒"
+            due_str = format_due_time_short(task.get("dueAt"))
+            body = f"{due_str}  {task.get('title', '待办事项')}"
+            send_windows_toast(title, body, sound=sound)
+            self._push_reminder_to_ui(task, sound=sound)
+        return fired
+
+    def _push_reminder_to_ui(self, task: Dict[str, Any], sound: bool = True) -> None:
+        win = self._window
+        if win is None:
+            return
+        try:
+            payload = json.dumps({"task": task, "sound": sound}, ensure_ascii=False)
+            win.evaluate_js(f"window.__onDueReminder && window.__onDueReminder({payload});")
+        except Exception:
+            pass
+
+    def _reminder_loop(self) -> None:
+        while not self._stop_event.is_set():
+            try:
+                self.check_due_reminders_once()
+            except Exception:
+                pass
+            self._stop_event.wait(REMINDER_POLL_SECONDS)
+
+    def test_notification(self) -> Dict[str, Any]:
+        with self._lock:
+            sound = bool(self.settings.get("sound_enabled", True))
+        ok = send_windows_toast(
+            "轻浮待办 · 提醒测试",
+            "如果你看到这条通知，说明 Windows 到点提醒已正常工作！",
+            sound=sound,
+        )
+        return {"ok": ok, "sound": sound, "mode": "windows_toast" if ok else "fallback"}
 
     # ---- Windows 原生 Win + H 语音听写 ----
     def trigger_voice(self) -> Dict[str, Any]:
@@ -265,25 +487,38 @@ class FloatingTodoApi:
             return {"ok": False, "reason": "non_windows"}
 
         def _worker() -> None:
-            # 稍微等待 85ms 确保 WebView2 输入框已稳定获取系统焦点
             time.sleep(0.085)
             send_win_h_hotkey()
 
         threading.Thread(target=_worker, daemon=True).start()
         return {"ok": True}
 
-    def stop_tray(self) -> None:
-        icon = self.tray_icon
-        self.tray_icon = None
-        if icon is not None:
+    # ---- 关闭拦截：× 仅缩回右侧边缘胶囊，不杀进程 ----
+    def on_window_closing(self) -> bool:
+        if self._allow_close:
+            return True
+        self.set_expanded(False)
+        try:
+            if self._window is not None:
+                self._window.evaluate_js("document.body.classList.remove('expanded');")
+        except Exception:
+            pass
+        return False
+
+    def close_app(self) -> Dict[str, Any]:
+        """兼容旧调用：改为仅缩回右侧边缘胶囊"""
+        return self.set_expanded(False)
+
+    def quit_app(self) -> None:
+        """真正退出程序（仅由菜单「彻底退出」或托盘退出触发）"""
+        self._allow_close = True
+        self.stop_reminder_watcher()
+        self.save_window_y()
+        if self._tray is not None:
             try:
-                icon.stop()
+                self._tray.stop()
             except Exception:
                 pass
-
-    def close_app(self) -> None:
-        self.save_window_y()
-        self.stop_tray()
         win = self._window
         if win is not None:
             try:
@@ -313,7 +548,6 @@ def hide_window_from_taskbar(window: Any) -> None:
                 ex_style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
                 ex_style = (ex_style | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW
                 user32.SetWindowLongW(hwnd, GWL_EXSTYLE, ex_style)
-                # 刷新窗口样式，让任务栏立即移除按钮（不影响置顶与位置）
                 user32.SetWindowPos(
                     hwnd, 0, 0, 0, 0, 0,
                     0x0001 | 0x0002 | 0x0004 | 0x0020,
@@ -329,7 +563,7 @@ def hide_window_from_taskbar(window: Any) -> None:
         pass
 
 
-def setup_tray(api: "FloatingTodoApi") -> None:
+def setup_tray(api: FloatingTodoApi) -> None:
     """在右下角托盘区域（展开箭头里）创建收纳图标"""
     if sys.platform != "win32":
         return
@@ -341,36 +575,70 @@ def setup_tray(api: "FloatingTodoApi") -> None:
         try:
             image = Image.open(icon_path).convert("RGBA")
         except Exception:
-            image = Image.new("RGBA", (64, 64), (37, 99, 235, 255))
+            image = Image.new("RGBA", (64, 64), (84, 104, 255, 255))
             draw = ImageDraw.Draw(image)
-            draw.ellipse((12, 12, 52, 52), fill=(255, 255, 255, 255))
+            draw.rounded_rectangle((12, 12, 52, 52), radius=10, fill=(255, 255, 255, 255))
+            draw.line((22, 32, 30, 40, 44, 24), fill=(84, 104, 255, 255), width=5)
 
-        def _on_toggle(icon: Any, item: Any) -> None:
+        def _on_toggle(_icon: Any, _item: Any) -> None:
             try:
                 api.toggle_drawer()
             except Exception:
                 pass
 
-        def _on_exit(icon: Any, item: Any) -> None:
+        def _on_test(_icon: Any, _item: Any) -> None:
+            try:
+                api.test_notification()
+            except Exception:
+                pass
+
+        def _on_exit(icon: Any, _item: Any) -> None:
             try:
                 icon.stop()
             except Exception:
                 pass
-            api.tray_icon = None
+            api._tray = None
             try:
-                api.close_app()
+                api.quit_app()
             except Exception:
                 os._exit(0)
 
         menu = pystray.Menu(
             pystray.MenuItem("展开 / 收起待办", _on_toggle, default=True),
-            pystray.MenuItem("退出程序", _on_exit),
+            pystray.MenuItem("测试通知", _on_test),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem("彻底退出", _on_exit),
         )
         icon = pystray.Icon("QingfuTodoTray", image, "轻浮待办", menu)
         icon.run_detached()
-        api.tray_icon = icon
+        api._tray = icon
     except Exception:
         pass
+
+
+_SINGLE_INSTANCE_MUTEX = None
+
+
+def acquire_single_instance() -> bool:
+    global _SINGLE_INSTANCE_MUTEX
+    if sys.platform != "win32":
+        return True
+    try:
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
+        k32.CreateMutexW.restype = ctypes.c_void_p
+        k32.CloseHandle.argtypes = [ctypes.c_void_p]
+        k32.CloseHandle.restype = ctypes.c_bool
+        handle = k32.CreateMutexW(None, False, "Local\\QingfuTodoFloatingWindowV3")
+        if not handle:
+            return True
+        if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+            k32.CloseHandle(handle)
+            return False
+        _SINGLE_INSTANCE_MUTEX = handle
+        return True
+    except Exception:
+        return True
 
 
 def main() -> None:
@@ -399,11 +667,20 @@ def main() -> None:
         frameless=True,
         on_top=True,
         easy_drag=False,
-        min_size=(PILL_W, PILL_H),
         background_color=bg_color,
         text_select=True,
     )
     api.attach_window(window)
+
+    # 拦截窗口关闭事件，确保按 Alt+F4 等操作也是缩回而不是杀死提醒进程
+    try:
+        window.events.closing += api.on_window_closing
+    except Exception:
+        pass
+
+    api.start_reminder_watcher()
+    if api._tray is None:
+        setup_tray(api)
 
     def _fix_initial_bounds() -> None:
         try:
@@ -414,45 +691,18 @@ def main() -> None:
             pass
         # 隐藏任务栏按钮，只保留右下角托盘收纳图标
         hide_window_from_taskbar(window)
-        if api.tray_icon is None:
+        if api._tray is None:
             setup_tray(api)
 
-    def _on_closed() -> None:
-        api.stop_tray()
+    try:
+        window.events.loaded += _fix_initial_bounds
+    except Exception:
+        pass
 
-    window.events.loaded += _fix_initial_bounds
-    window.events.closed += _on_closed
-
-    # 优先使用 Windows 内置 Edge WebView2 (Chromium)
     if sys.platform == "win32":
         webview.start(gui="edgechromium", debug=False)
     else:
         webview.start(debug=False)
-
-
-_SINGLE_INSTANCE_MUTEX = None
-
-
-def acquire_single_instance() -> bool:
-    global _SINGLE_INSTANCE_MUTEX
-    if sys.platform != "win32":
-        return True
-    try:
-        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        k32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
-        k32.CreateMutexW.restype = ctypes.c_void_p
-        k32.CloseHandle.argtypes = [ctypes.c_void_p]
-        k32.CloseHandle.restype = ctypes.c_bool
-        handle = k32.CreateMutexW(None, False, "Local\\QingfuTodoFloatingWindowV2")
-        if not handle:
-            return True
-        if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
-            k32.CloseHandle(handle)
-            return False
-        _SINGLE_INSTANCE_MUTEX = handle
-        return True
-    except Exception:
-        return True
 
 
 if __name__ == "__main__":

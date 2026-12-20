@@ -8,7 +8,7 @@
   :root {
     --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Hiragino Sans GB", "Noto Sans CJK SC", sans-serif;
 
-    /* Light Theme (exact v1 frosted-glass palette) */
+    /* Light Theme (exact v1/v2 frosted-glass palette) */
     --surface-bg: #f4f6fb;
     --glass-bg: rgba(255, 255, 255, 0.88);
     --glass-bg-strong: rgba(255, 255, 255, 0.96);
@@ -44,6 +44,7 @@
     --toast-bg: rgba(15, 23, 42, 0.9);
     --toast-fg: #f8fafc;
     --card-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.07);
+    --menu-shadow: 0 14px 34px -10px rgba(15, 23, 42, 0.22);
     --ambient-1: rgba(99, 102, 241, 0.09);
     --ambient-2: rgba(56, 189, 248, 0.08);
   }
@@ -84,6 +85,7 @@
     --toast-bg: rgba(241, 245, 249, 0.94);
     --toast-fg: #0f172a;
     --card-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.25);
+    --menu-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.55);
     --ambient-1: rgba(99, 102, 241, 0.12);
     --ambient-2: rgba(14, 165, 233, 0.08);
   }
@@ -106,17 +108,10 @@
     user-select: none;
   }
 
-  /* Native drag region for pywebview */
-  .pywebview-drag-region {
-    cursor: grab;
-  }
-  .pywebview-drag-region:active {
-    cursor: grabbing;
-  }
+  .pywebview-drag-region { cursor: grab; }
+  .pywebview-drag-region:active { cursor: grabbing; }
 
-  /* ==============================
-     COLLAPSED EDGE PILL VIEW
-     ============================== */
+  /* Collapsed Edge Pill */
   .pill-view {
     width: 100%;
     height: 100%;
@@ -135,13 +130,11 @@
     cursor: pointer;
     transition: background 0.18s ease;
   }
-
   .pill-view:hover {
     background:
       radial-gradient(circle at 0% 0%, var(--ambient-1), transparent 70%),
       var(--glass-surface-hover);
   }
-
   .pill-grip {
     width: 24px;
     height: 4px;
@@ -151,24 +144,14 @@
     margin-bottom: 2px;
     transition: background 0.18s ease, opacity 0.18s ease;
   }
-
-  .pill-view:hover .pill-grip {
-    background: var(--accent);
-    opacity: 0.85;
-  }
-
+  .pill-view:hover .pill-grip { background: var(--accent); opacity: 0.85; }
   .pill-chevron {
     color: var(--text-secondary);
     display: grid;
     place-items: center;
     transition: transform 0.2s ease, color 0.18s ease;
   }
-
-  .pill-view:hover .pill-chevron {
-    transform: translateX(-2px);
-    color: var(--accent-text);
-  }
-
+  .pill-view:hover .pill-chevron { transform: translateX(-2px); color: var(--accent-text); }
   .pill-label {
     writing-mode: vertical-rl;
     text-orientation: upright;
@@ -178,7 +161,6 @@
     color: var(--text-primary);
     line-height: 1;
   }
-
   .pill-badge {
     min-width: 24px;
     height: 24px;
@@ -194,38 +176,25 @@
     box-shadow: 0 3px 10px rgba(84, 104, 255, 0.35);
     transition: background 0.18s ease, box-shadow 0.18s ease;
   }
+  .pill-badge.zero { background: var(--text-muted); box-shadow: none; opacity: 0.65; }
 
-  .pill-badge.zero {
-    background: var(--text-muted);
-    box-shadow: none;
-    opacity: 0.65;
-  }
-
-  /* ==============================
-     EXPANDED PANEL VIEW (Exact v1 UI)
-     ============================== */
+  /* Expanded Panel View */
   .panel-view {
     width: 100%;
     height: 100%;
     display: none;
     flex-direction: column;
     overflow: hidden;
+    position: relative;
     background:
       radial-gradient(circle at 12% 4%, var(--ambient-1), transparent 44%),
       radial-gradient(circle at 92% 96%, var(--ambient-2), transparent 42%),
       var(--glass-bg);
     border: 1px solid var(--glass-border-strong);
   }
+  body.expanded .pill-view { display: none; }
+  body.expanded .panel-view { display: flex; }
 
-  body.expanded .pill-view {
-    display: none;
-  }
-
-  body.expanded .panel-view {
-    display: flex;
-  }
-
-  /* Standalone browser preview fallback (no pywebview) */
   body.browser-preview {
     display: flex;
     align-items: center;
@@ -243,20 +212,19 @@
     border-radius: 20px;
     box-shadow: 0 24px 60px -16px rgba(15, 23, 42, 0.22);
   }
-  body.browser-preview .pill-view {
-    display: none;
-  }
+  body.browser-preview .pill-view { display: none; }
 
   /* Header */
   .drawer-header {
-    padding: 15px 16px 12px;
+    padding: 15px 14px 12px 16px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     border-bottom: 1px solid var(--divider);
     flex-shrink: 0;
+    position: relative;
+    z-index: 30;
   }
-
   .drawer-title-group {
     display: flex;
     flex-direction: column;
@@ -264,7 +232,6 @@
     flex: 1;
     min-width: 0;
   }
-
   .drawer-title {
     font-size: 16px;
     font-weight: 700;
@@ -273,7 +240,6 @@
     align-items: center;
     gap: 8px;
   }
-
   .title-dot {
     width: 8px;
     height: 8px;
@@ -281,20 +247,17 @@
     background: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
-
   .drawer-subtitle {
     font-size: 11.5px;
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
   }
-
   .header-actions {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     flex-shrink: 0;
   }
-
   .icon-btn {
     width: 30px;
     height: 30px;
@@ -307,25 +270,135 @@
     place-items: center;
     transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
   }
-
-  .icon-btn:hover {
+  .icon-btn:hover,
+  .icon-btn.active {
     background: var(--glass-surface-hover);
     color: var(--text-primary);
     border-color: var(--divider);
   }
 
-  .icon-btn.close:hover {
-    background: var(--danger-soft);
-    color: var(--danger);
-    border-color: transparent;
+  /* More Menu Dropdown */
+  .more-menu {
+    position: absolute;
+    top: 52px;
+    right: 12px;
+    width: 210px;
+    background: var(--glass-bg-strong);
+    border: 1px solid var(--glass-border-strong);
+    border-radius: 14px;
+    box-shadow: var(--menu-shadow);
+    padding: 6px;
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 60;
+    animation: menuIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
   }
-
-  /* Composer */
-  .composer-section {
-    padding: 13px 15px 10px;
+  .more-menu.open { display: flex; }
+  @keyframes menuIn {
+    from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .menu-item {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12.5px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.14s ease;
+  }
+  .menu-item:hover { background: var(--accent-soft); }
+  .menu-item.danger { color: var(--danger); }
+  .menu-item.danger:hover { background: var(--danger-soft); }
+  .menu-sep {
+    height: 1px;
+    background: var(--divider);
+    margin: 4px 6px;
+  }
+  .switch-pill {
+    width: 30px;
+    height: 17px;
+    border-radius: 999px;
+    background: var(--text-muted);
+    opacity: 0.45;
+    position: relative;
+    transition: background 0.18s ease, opacity 0.18s ease;
     flex-shrink: 0;
   }
+  .switch-pill::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.18s ease;
+  }
+  .switch-pill.on {
+    background: var(--accent);
+    opacity: 1;
+  }
+  .switch-pill.on::after {
+    transform: translateX(13px);
+  }
 
+  /* In-UI Due Reminder Alert Banner */
+  .reminder-banner {
+    margin: 10px 14px 0;
+    padding: 10px 12px;
+    border-radius: 13px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    display: none;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+    animation: menuIn 0.2s ease;
+  }
+  .reminder-banner.visible { display: flex; }
+  .reminder-banner-body {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  .reminder-banner-title {
+    font-weight: 700;
+    color: var(--accent-text);
+    font-size: 11.5px;
+    margin-bottom: 2px;
+  }
+  .reminder-banner-text {
+    color: var(--text-primary);
+    word-break: break-word;
+  }
+  .reminder-dismiss {
+    border: none;
+    background: transparent;
+    color: var(--accent-text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-family: inherit;
+    flex-shrink: 0;
+  }
+  .reminder-dismiss:hover { background: rgba(84, 104, 255, 0.16); }
+
+  /* Composer */
+  .composer-section { padding: 13px 15px 10px; flex-shrink: 0; }
   .composer-box {
     background: var(--input-bg);
     border: 1px solid var(--glass-border-strong);
@@ -337,17 +410,14 @@
     box-shadow: var(--card-shadow);
     transition: border-color 0.18s ease, box-shadow 0.18s ease;
   }
-
   .composer-box:focus-within {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
-
   .composer-box.listening {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft), 0 0 16px rgba(84, 104, 255, 0.22);
   }
-
   .task-input {
     flex: 1;
     min-width: 0;
@@ -360,11 +430,7 @@
     line-height: 1.4;
     user-select: text;
   }
-
-  .task-input::placeholder {
-    color: var(--text-muted);
-  }
-
+  .task-input::placeholder { color: var(--text-muted); }
   .mic-btn {
     width: 34px;
     height: 34px;
@@ -378,26 +444,18 @@
     flex-shrink: 0;
     transition: all 0.18s ease;
   }
-
-  .mic-btn:hover {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-    border-color: transparent;
-  }
-
+  .mic-btn:hover { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
   .mic-btn.listening {
     background: var(--accent);
     color: #fff;
     border-color: transparent;
     animation: micPulse 1.3s ease-out infinite;
   }
-
   @keyframes micPulse {
     0% { box-shadow: 0 0 0 0 rgba(84, 104, 255, 0.45); }
     70% { box-shadow: 0 0 0 8px rgba(84, 104, 255, 0); }
     100% { box-shadow: 0 0 0 0 rgba(84, 104, 255, 0); }
   }
-
   .submit-btn {
     height: 34px;
     padding: 0 13px;
@@ -412,14 +470,8 @@
     flex-shrink: 0;
     transition: background 0.16s ease, transform 0.1s ease;
   }
-
-  .submit-btn:hover {
-    background: var(--accent-hover);
-  }
-
-  .submit-btn:active {
-    transform: scale(0.96);
-  }
+  .submit-btn:hover { background: var(--accent-hover); }
+  .submit-btn:active { transform: scale(0.96); }
 
   /* Live Parse Preview */
   .parse-preview {
@@ -434,19 +486,8 @@
     gap: 8px;
     font-size: 12px;
   }
-
-  .parse-preview.visible {
-    display: flex;
-  }
-
-  .preview-left {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    flex: 1;
-  }
-
+  .parse-preview.visible { display: flex; }
+  .preview-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
   .preview-pill {
     display: inline-flex;
     align-items: center;
@@ -457,30 +498,10 @@
     white-space: nowrap;
     flex-shrink: 0;
   }
-
-  .preview-pill.has-time {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-  }
-
-  .preview-pill.no-time {
-    background: var(--tag-none-bg);
-    color: var(--tag-none-fg);
-  }
-
-  .preview-title {
-    color: var(--text-primary);
-    font-weight: 500;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .preview-hint {
-    font-size: 10.5px;
-    color: var(--text-muted);
-    white-space: nowrap;
-  }
+  .preview-pill.has-time { background: var(--accent-soft); color: var(--accent-text); }
+  .preview-pill.no-time { background: var(--tag-none-bg); color: var(--tag-none-fg); }
+  .preview-title { color: var(--text-primary); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preview-hint { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
 
   /* Quick Example Chips */
   .quick-chips {
@@ -492,11 +513,7 @@
     scrollbar-width: none;
     padding-bottom: 2px;
   }
-
-  .quick-chips::-webkit-scrollbar {
-    display: none;
-  }
-
+  .quick-chips::-webkit-scrollbar { display: none; }
   .quick-chip {
     border: 1px solid var(--divider);
     background: var(--glass-surface);
@@ -510,12 +527,7 @@
     flex-shrink: 0;
     transition: all 0.15s ease;
   }
-
-  .quick-chip:hover {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-    border-color: transparent;
-  }
+  .quick-chip:hover { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
 
   /* Filter Bar */
   .filter-bar {
@@ -526,7 +538,6 @@
     border-bottom: 1px solid var(--divider);
     flex-shrink: 0;
   }
-
   .filter-tabs {
     display: inline-flex;
     background: var(--glass-surface);
@@ -535,7 +546,6 @@
     padding: 3px;
     gap: 2px;
   }
-
   .filter-tab {
     border: none;
     background: transparent;
@@ -551,24 +561,14 @@
     gap: 5px;
     transition: all 0.16s ease;
   }
-
   .filter-tab.active {
     background: var(--glass-bg-strong);
     color: var(--text-primary);
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
     font-weight: 600;
   }
-
-  .tab-count {
-    font-size: 10.5px;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .filter-tab.active .tab-count {
-    color: var(--accent-text);
-  }
-
+  .tab-count { font-size: 10.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .filter-tab.active .tab-count { color: var(--accent-text); }
   .clear-completed-btn {
     border: none;
     background: transparent;
@@ -580,11 +580,7 @@
     border-radius: 8px;
     transition: color 0.15s ease, background 0.15s ease;
   }
-
-  .clear-completed-btn:hover {
-    color: var(--danger);
-    background: var(--danger-soft);
-  }
+  .clear-completed-btn:hover { color: var(--danger); background: var(--danger-soft); }
 
   /* Task List */
   .task-list-container {
@@ -594,23 +590,9 @@
     scrollbar-width: thin;
     scrollbar-color: var(--divider) transparent;
   }
-
-  .task-list-container::-webkit-scrollbar {
-    width: 5px;
-  }
-
-  .task-list-container::-webkit-scrollbar-thumb {
-    background: var(--divider);
-    border-radius: 99px;
-  }
-
-  .task-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    list-style: none;
-  }
-
+  .task-list-container::-webkit-scrollbar { width: 5px; }
+  .task-list-container::-webkit-scrollbar-thumb { background: var(--divider); border-radius: 99px; }
+  .task-list { display: flex; flex-direction: column; gap: 8px; list-style: none; }
   .section-divider {
     display: flex;
     align-items: center;
@@ -620,14 +602,7 @@
     color: var(--text-muted);
     font-weight: 600;
   }
-
-  .section-divider::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--divider);
-  }
-
+  .section-divider::after { content: ""; flex: 1; height: 1px; background: var(--divider); }
   .task-card {
     background: var(--glass-surface-hover);
     border: 1px solid var(--glass-border);
@@ -639,20 +614,9 @@
     box-shadow: var(--card-shadow);
     transition: border-color 0.16s ease, transform 0.18s ease, opacity 0.18s ease;
   }
-
-  .task-card:hover {
-    border-color: var(--glass-border-strong);
-  }
-
-  .task-card.completed {
-    opacity: 0.6;
-  }
-
-  .task-card.removing {
-    opacity: 0;
-    transform: translateX(18px) scale(0.97);
-  }
-
+  .task-card:hover { border-color: var(--glass-border-strong); }
+  .task-card.completed { opacity: 0.6; }
+  .task-card.removing { opacity: 0; transform: translateX(18px) scale(0.97); }
   .task-check {
     width: 20px;
     height: 20px;
@@ -667,25 +631,9 @@
     color: #fff;
     transition: all 0.16s ease;
   }
-
-  .task-check:hover {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-  }
-
-  .task-card.completed .task-check {
-    border-color: var(--accent);
-    background: var(--accent);
-  }
-
-  .task-body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-
+  .task-check:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .task-card.completed .task-check { border-color: var(--accent); background: var(--accent); }
+  .task-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
   .task-title {
     font-size: 13.5px;
     line-height: 1.42;
@@ -695,53 +643,18 @@
     cursor: text;
     user-select: text;
   }
-
-  .task-card.completed .task-title {
-    text-decoration: line-through;
-    color: var(--text-muted);
-  }
-
-  .task-meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .status-tag {
-    font-size: 10.5px;
-    font-weight: 600;
-    padding: 2px 7px;
-    border-radius: 999px;
-    line-height: 1.3;
-  }
-
+  .task-card.completed .task-title { text-decoration: line-through; color: var(--text-muted); }
+  .task-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .status-tag { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; line-height: 1.3; }
   .status-tag.overdue { background: var(--tag-overdue-bg); color: var(--tag-overdue-fg); }
   .status-tag.today { background: var(--tag-today-bg); color: var(--tag-today-fg); }
   .status-tag.tomorrow { background: var(--tag-tomorrow-bg); color: var(--tag-tomorrow-fg); }
   .status-tag.upcoming { background: var(--tag-upcoming-bg); color: var(--tag-upcoming-fg); }
   .status-tag.none { background: var(--tag-none-bg); color: var(--tag-none-fg); }
-
-  .time-text {
-    font-size: 11.5px;
-    color: var(--text-secondary);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .task-actions {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    opacity: 0;
-    transition: opacity 0.14s ease;
-    flex-shrink: 0;
-  }
-
-  .task-card:hover .task-actions,
-  .task-card:focus-within .task-actions {
-    opacity: 1;
-  }
-
+  .time-text { font-size: 11.5px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .notified-dot { font-size: 10px; color: var(--text-muted); }
+  .task-actions { display: flex; align-items: center; gap: 2px; opacity: 0; transition: opacity 0.14s ease; flex-shrink: 0; }
+  .task-card:hover .task-actions, .task-card:focus-within .task-actions { opacity: 1; }
   .mini-btn {
     width: 26px;
     height: 26px;
@@ -754,25 +667,11 @@
     place-items: center;
     transition: all 0.14s ease;
   }
-
-  .mini-btn:hover {
-    background: var(--glass-surface);
-    color: var(--text-primary);
-  }
-
-  .mini-btn.delete:hover {
-    background: var(--danger-soft);
-    color: var(--danger);
-  }
+  .mini-btn:hover { background: var(--glass-surface); color: var(--text-primary); }
+  .mini-btn.delete:hover { background: var(--danger-soft); color: var(--danger); }
 
   /* Inline Edit */
-  .edit-form {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
+  .edit-form { width: 100%; display: flex; flex-direction: column; gap: 8px; }
   .edit-input {
     width: 100%;
     padding: 7px 10px;
@@ -785,14 +684,7 @@
     outline: none;
     user-select: text;
   }
-
-  .edit-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
+  .edit-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .edit-datetime {
     flex: 1;
     min-width: 165px;
@@ -805,17 +697,7 @@
     font-size: 12px;
     outline: none;
   }
-
-  .edit-btn {
-    border: none;
-    padding: 5px 10px;
-    border-radius: 8px;
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
+  .edit-btn { border: none; padding: 5px 10px; border-radius: 8px; font-family: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
   .edit-btn.save { background: var(--accent); color: #fff; }
   .edit-btn.ghost { background: var(--glass-surface); color: var(--text-secondary); }
 
@@ -829,7 +711,6 @@
     align-items: center;
     gap: 10px;
   }
-
   .empty-icon {
     width: 46px;
     height: 46px;
@@ -839,11 +720,7 @@
     display: grid;
     place-items: center;
   }
-
-  .empty-state p {
-    font-size: 13px;
-    line-height: 1.5;
-  }
+  .empty-state p { font-size: 13px; line-height: 1.5; }
 
   /* Footer */
   .drawer-footer {
@@ -870,7 +747,6 @@
     pointer-events: none;
     max-width: calc(100vw - 24px);
   }
-
   .toast {
     padding: 8px 14px;
     border-radius: 999px;
@@ -883,7 +759,6 @@
     text-align: center;
     white-space: nowrap;
   }
-
   @keyframes toastIn {
     from { opacity: 0; transform: translateY(8px) scale(0.96); }
     to { opacity: 1; transform: translateY(0) scale(1); }
@@ -901,7 +776,7 @@
     <span class="pill-badge" id="pillBadge">0</span>
   </div>
 
-  <!-- Expanded Modern Frosted-Glass Panel (v1 design) -->
+  <!-- Expanded Modern Frosted-Glass Panel -->
   <aside class="panel-view" id="panelView" aria-label="待办事项面板">
     <div class="drawer-header">
       <div class="drawer-title-group pywebview-drag-region" id="headerDragArea" title="按住此处可拖动浮窗位置">
@@ -915,13 +790,47 @@
         <button class="icon-btn" id="themeBtn" type="button" title="切换浅色/深色主题" aria-label="切换主题">
           <span id="themeIcon"></span>
         </button>
-        <button class="icon-btn" id="collapseBtn" type="button" title="收起到右侧边缘 (Esc)" aria-label="收起浮窗">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
+        <button class="icon-btn" id="moreBtn" type="button" title="提醒设置与退出" aria-label="更多菜单">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
         </button>
-        <button class="icon-btn close" id="closeBtn" type="button" title="退出程序" aria-label="退出程序">
+        <button class="icon-btn" id="closeBtn" type="button" title="缩回到右侧边缘（保持提醒常驻）" aria-label="缩回到右侧边缘">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
+
+      <!-- More Menu -->
+      <div class="more-menu" id="moreMenu" role="menu">
+        <button type="button" class="menu-item" id="toggleRemindersBtn" role="menuitem">
+          <span>到点弹通知</span>
+          <span class="switch-pill on" id="remindersSwitch"></span>
+        </button>
+        <button type="button" class="menu-item" id="toggleSoundBtn" role="menuitem">
+          <span>提醒提示音</span>
+          <span class="switch-pill on" id="soundSwitch"></span>
+        </button>
+        <button type="button" class="menu-item" id="testNotifyBtn" role="menuitem">
+          <span>测试通知</span>
+          <span style="font-size:11px;color:var(--accent-text);font-weight:600;">发送</span>
+        </button>
+        <div class="menu-sep"></div>
+        <button type="button" class="menu-item" id="collapseMenuBtn" role="menuitem">
+          <span>缩回右侧边缘</span>
+          <span style="font-size:11px;color:var(--text-muted);">Esc</span>
+        </button>
+        <button type="button" class="menu-item danger" id="quitBtn" role="menuitem">
+          <span>彻底退出</span>
+          <span style="font-size:11px;">停止提醒</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- In-UI Reminder Alert Banner -->
+    <div class="reminder-banner" id="reminderBanner" role="alert">
+      <div class="reminder-banner-body">
+        <div class="reminder-banner-title">到点提醒</div>
+        <div class="reminder-banner-text" id="reminderBannerText"></div>
+      </div>
+      <button type="button" class="reminder-dismiss" id="reminderDismissBtn">知道了</button>
     </div>
 
     <section class="composer-section">
@@ -948,7 +857,7 @@
       </div>
 
       <div class="quick-chips" aria-label="快捷示例">
-        <button type="button" class="quick-chip" data-sample="30分钟后 喝水休息一下">30分钟后 喝水</button>
+        <button type="button" class="quick-chip" data-sample="1分钟后 喝水测试提醒">1分钟后 测试提醒</button>
         <button type="button" class="quick-chip" data-sample="今天晚上7点半去取快递">今晚7点半 取快递</button>
         <button type="button" class="quick-chip" data-sample="明天上午10点提交周报">明天上午10点 周报</button>
         <button type="button" class="quick-chip" data-sample="下周三 14:30 和设计师评审">下周三 14:30 评审</button>
@@ -975,7 +884,7 @@
     </div>
 
     <div class="drawer-footer">
-      <span>点击麦克风呼出 Win+H · 双击任务编辑</span>
+      <span>点 × 缩回右侧 · 「···」内可测试提醒/退出</span>
       <span id="storageBadge">本地同步</span>
     </div>
   </aside>
@@ -987,8 +896,8 @@
   'use strict';
 
   const STORAGE_KEYS = {
-    tasks: 'floating_todo_tasks_v2',
-    theme: 'floating_todo_theme_v2'
+    tasks: 'floating_todo_tasks_v3',
+    settings: 'floating_todo_settings_v3'
   };
 
   function safeLocalGet(k, fallback = null) {
@@ -1004,9 +913,13 @@
 
   // ---- State ----
   let tasks = [];
+  let settings = {
+    theme: 'light',
+    reminders_enabled: true,
+    sound_enabled: true
+  };
   let currentFilter = 'all';
   let editingId = null;
-  let currentTheme = 'light';
   let isExpanded = false;
   let saveTimer = null;
 
@@ -1014,12 +927,22 @@
     pillView: document.getElementById('pillView'),
     pillGrip: document.getElementById('pillGrip'),
     pillBadge: document.getElementById('pillBadge'),
-    headerDragArea: document.getElementById('headerDragArea'),
     drawerStats: document.getElementById('drawerStats'),
     themeBtn: document.getElementById('themeBtn'),
     themeIcon: document.getElementById('themeIcon'),
-    collapseBtn: document.getElementById('collapseBtn'),
+    moreBtn: document.getElementById('moreBtn'),
+    moreMenu: document.getElementById('moreMenu'),
     closeBtn: document.getElementById('closeBtn'),
+    toggleRemindersBtn: document.getElementById('toggleRemindersBtn'),
+    remindersSwitch: document.getElementById('remindersSwitch'),
+    toggleSoundBtn: document.getElementById('toggleSoundBtn'),
+    soundSwitch: document.getElementById('soundSwitch'),
+    testNotifyBtn: document.getElementById('testNotifyBtn'),
+    collapseMenuBtn: document.getElementById('collapseMenuBtn'),
+    quitBtn: document.getElementById('quitBtn'),
+    reminderBanner: document.getElementById('reminderBanner'),
+    reminderBannerText: document.getElementById('reminderBannerText'),
+    reminderDismissBtn: document.getElementById('reminderDismissBtn'),
     composerForm: document.getElementById('composerForm'),
     taskInput: document.getElementById('taskInput'),
     micBtn: document.getElementById('micBtn'),
@@ -1056,27 +979,75 @@
     }, duration);
   }
 
-  function applyTheme(theme) {
-    currentTheme = theme === 'dark' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', currentTheme);
-    el.themeIcon.innerHTML = currentTheme === 'dark' ? SUN_SVG : MOON_SVG;
-    safeLocalSet(STORAGE_KEYS.theme, currentTheme);
+  function playGentleChime() {
+    if (!settings.sound_enabled) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.45);
+    } catch {}
+  }
+
+  function showReminderBanner(text) {
+    el.reminderBannerText.textContent = text;
+    el.reminderBanner.classList.add('visible');
+  }
+
+  // ---- Hook called by Python background reminder watcher ----
+  window.__onDueReminder = function (payload) {
+    const task = payload && payload.task;
+    if (!task) return;
+    const local = tasks.find((t) => t.id === task.id);
+    if (local) {
+      local.notified = true;
+      local.notifiedAt = task.notifiedAt || Date.now();
+    }
+    const meta = formatDueMeta(task.dueAt, false);
+    const label = meta.timeLabel ? `${meta.timeLabel} · ${task.title}` : task.title;
+    showReminderBanner(label);
+    if (payload.sound !== false) playGentleChime();
+    render();
+  };
+
+  function applySettingsUI() {
+    const theme = settings.theme === 'dark' ? 'dark' : 'light';
+    settings.theme = theme;
+    document.documentElement.setAttribute('data-theme', theme);
+    el.themeIcon.innerHTML = theme === 'dark' ? SUN_SVG : MOON_SVG;
+    el.remindersSwitch.classList.toggle('on', Boolean(settings.reminders_enabled));
+    el.soundSwitch.classList.toggle('on', Boolean(settings.sound_enabled));
+  }
+
+  function persistSettings() {
+    safeLocalSet(STORAGE_KEYS.settings, JSON.stringify(settings));
     if (hasPyWebView()) {
-      window.pywebview.api.save_settings({ theme: currentTheme }).catch(() => {});
+      window.pywebview.api.save_settings(settings).catch(() => {});
     }
   }
 
-  function toggleTheme() {
-    applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+  function closeMoreMenu() {
+    el.moreMenu.classList.remove('open');
+    el.moreBtn.classList.remove('active');
   }
 
-  // ---- Drawer open / collapse (zero resize lag) ----
+  // ---- Drawer open / collapse ----
   async function setExpanded(open) {
+    closeMoreMenu();
     isExpanded = Boolean(open);
     if (hasPyWebView()) {
-      try {
-        await window.pywebview.api.set_expanded(isExpanded);
-      } catch {}
+      try { await window.pywebview.api.set_expanded(isExpanded); } catch {}
     }
     document.body.classList.toggle('expanded', isExpanded);
     if (isExpanded) {
@@ -1084,7 +1055,42 @@
     }
   }
 
-  // ---- Voice Input (Windows native Win+H via pywebview bridge) ----
+  // ---- Test Notification ----
+  async function handleTestNotification() {
+    closeMoreMenu();
+    const msg = '如果你看到这条提示，说明到点提醒已正常工作';
+    showReminderBanner(`提醒测试 · ${msg}`);
+    if (settings.sound_enabled) playGentleChime();
+
+    if (hasPyWebView()) {
+      try {
+        const res = await window.pywebview.api.test_notification();
+        if (res && res.ok) {
+          showToast('已发送 Windows 系统通知');
+        } else {
+          showToast('已触发应用内提醒（当前非 Windows 环境）');
+        }
+      } catch {
+        showToast('已触发应用内提醒预览');
+      }
+      return;
+    }
+
+    // Browser fallback using Web Notification API
+    if ('Notification' in window) {
+      try {
+        if (Notification.permission === 'granted') {
+          new Notification('轻浮待办 · 提醒测试', { body: msg });
+        } else if (Notification.permission !== 'denied') {
+          const perm = await Notification.requestPermission();
+          if (perm === 'granted') new Notification('轻浮待办 · 提醒测试', { body: msg });
+        }
+      } catch {}
+    }
+    showToast('已触发提醒预览');
+  }
+
+  // ---- Voice Input (Windows native Win+H) ----
   async function handleVoiceClick() {
     el.taskInput.focus();
     el.micBtn.classList.add('listening');
@@ -1097,18 +1103,14 @@
     if (hasPyWebView()) {
       try {
         const res = await window.pywebview.api.trigger_voice();
-        if (res && res.ok) {
-          showToast('已呼出 Win + H 听写，说完按 Enter 创建');
-        } else {
-          showToast('请在 Windows 上使用原生 Win + H 语音听写');
-        }
+        if (res && res.ok) showToast('已呼出 Win + H 听写，说完按 Enter 创建');
+        else showToast('请在 Windows 上使用原生 Win + H 语音听写');
       } catch {
         showToast('未能触发 Win + H，请直接打字或手动按 Win + H');
       }
       return;
     }
 
-    // Browser preview fallback using Web Speech API if available
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
       showToast('桌面版点击可呼出 Win + H；当前浏览器不支持语音识别');
@@ -1143,15 +1145,12 @@
     if (str.length === 1 && str in digits) return digits[str];
     return NaN;
   }
-
   function weekdayCharToNum(ch) {
     return { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 0 }[ch];
   }
-
   function parseTaskInput(raw, baseNow = new Date()) {
     const original = (raw || '').trim();
     if (!original) return { title: '', dueAt: null, hasTime: false };
-
     let working = original;
     const now = new Date(baseNow.getTime());
     let hasDate = false, hasClock = false, relativeUsed = false, period = null;
@@ -1162,7 +1161,6 @@
       working = working.replace(regex, (...args) => onMatch(...args) === false ? args[0] : ' ');
     }
 
-    // Relative offsets
     stripMatch(/半个?小时(?:之?后|后)/, () => {
       const d = new Date(now.getTime() + 30 * 60000);
       targetDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -1201,8 +1199,6 @@
       if (!u.startsWith('d')) { hour = d.getHours(); minute = d.getMinutes(); hasClock = true; }
       hasDate = relativeUsed = true;
     });
-
-    // Explicit M月D日/号
     if (!hasDate) stripMatch(/(?:(\d{4})\s*年\s*)?([01]?\d)\s*月\s*([0-3]?\d)\s*[日号]/, (_, yStr, mStr, dStr) => {
       const year = yStr ? parseInt(yStr, 10) : now.getFullYear();
       const month = parseInt(mStr, 10) - 1, day = parseInt(dStr, 10);
@@ -1229,7 +1225,6 @@
       }
       if (pw) period = mapPeriod(pw);
     });
-
     stripMatch(/(今晚|今早|今午|明早|明晚|明午)/, (_, w) => {
       if (!hasDate) {
         targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (w.startsWith('今') ? 0 : 1));
@@ -1237,7 +1232,6 @@
       }
       period = w.endsWith('早') ? 'morning' : w.endsWith('午') ? 'noon' : 'evening';
     });
-
     stripMatch(/\b(today|tomorrow|tonight)\b/i, (_, w) => {
       const lw = w.toLowerCase();
       if (!hasDate) {
@@ -1246,7 +1240,6 @@
       }
       if (lw === 'tonight') period = 'evening';
     });
-
     if (!hasDate) stripMatch(/(下下|下|这|本)?(?:周|星期|礼拜)([一二三四五六日天1-7])/, (_, prefix, ch) => {
       const tgt = weekdayCharToNum(ch);
       if (tgt === undefined) return false;
@@ -1259,9 +1252,7 @@
       targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
       hasDate = true;
     });
-
     stripMatch(/(凌晨|早上|早晨|清晨|上午|中午|下午|傍晚|晚上|夜间|夜里)/, (_, p) => { period = mapPeriod(p); });
-
     if (!hasClock) stripMatch(/(?:^|\s|[^\d])(\d{1,2})[:：]([0-5]\d)\s*(am|pm)?\b/i, (_, hStr, mStr, ampm) => {
       let h = parseInt(hStr, 10), m = parseInt(mStr, 10);
       if (h < 0 || h > 23 || m < 0 || m > 59) return false;
@@ -1272,7 +1263,6 @@
       }
       hour = h; minute = m; hasClock = true;
     });
-
     if (!hasClock) stripMatch(/([零〇一二两三四五六七八九十\d]{1,3})\s*[点时](?:\s*(半|一刻|三刻|整|([零〇一二两三四五六七八九十\d]{1,3})\s*分?))?/, (_, hStr, suffix, mStr) => {
       const h = cnNumToInt(hStr);
       if (isNaN(h) || h < 0 || h > 24) return false;
@@ -1312,14 +1302,11 @@
       .replace(/^(在|于|到|请|帮我|提醒我|记得|要|去|的)\s*/g, '')
       .replace(/\s*(的|吧|啊|哦|呢)$/g, '')
       .trim();
-
     if (!title) title = hasTime ? '新待办事项' : original;
     return { title, dueAt, hasTime };
   }
 
-  function startOfDay(d) {
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  }
+  function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
 
   function formatDueMeta(dueAt, completed = false) {
     if (!dueAt) return { tag: 'none', tagLabel: '未设时间', timeLabel: '' };
@@ -1343,9 +1330,9 @@
   function seedSampleTasks() {
     const now = new Date();
     return [
-      { id: 'seed_1', title: '回复设计团队的界面评审消息', dueAt: new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1, 30).getTime(), completed: false, createdAt: now.getTime() - 3600000 },
-      { id: 'seed_2', title: '整理并提交本周项目周报', dueAt: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 10, 0).getTime(), completed: false, createdAt: now.getTime() - 7200000 },
-      { id: 'seed_3', title: '预约牙科常规洗牙', dueAt: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2, 15, 0).getTime(), completed: false, createdAt: now.getTime() - 10800000 }
+      { id: 'seed_1', title: '回复设计团队的界面评审消息', dueAt: new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1, 30).getTime(), completed: false, notified: false, notifiedAt: null, createdAt: now.getTime() - 3600000 },
+      { id: 'seed_2', title: '整理并提交本周项目周报', dueAt: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 10, 0).getTime(), completed: false, notified: false, notifiedAt: null, createdAt: now.getTime() - 7200000 },
+      { id: 'seed_3', title: '预约牙科常规洗牙', dueAt: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2, 15, 0).getTime(), completed: false, notified: false, notifiedAt: null, createdAt: now.getTime() - 10800000 }
     ];
   }
 
@@ -1452,6 +1439,7 @@
             <div class="task-meta">
               <span class="status-tag ${meta.tag}">${escapeHtml(meta.tagLabel)}</span>
               ${meta.timeLabel ? `<span class="time-text">${escapeHtml(meta.timeLabel)}</span>` : ''}
+              ${(!task.completed && task.notified) ? '<span class="notified-dot">· 已提醒</span>' : ''}
             </div>
           </div>
           <div class="task-actions">
@@ -1471,7 +1459,15 @@
     const raw = el.taskInput.value.trim();
     if (!raw) { showToast('请输入待办事项或点击麦克风说话'); el.taskInput.focus(); return; }
     const parsed = parseTaskInput(raw);
-    tasks.push({ id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, title: parsed.title, dueAt: parsed.dueAt, completed: false, createdAt: Date.now() });
+    tasks.push({
+      id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: parsed.title,
+      dueAt: parsed.dueAt,
+      completed: false,
+      notified: false,
+      notifiedAt: null,
+      createdAt: Date.now()
+    });
     persistTasks();
     el.taskInput.value = '';
     updateLivePreview();
@@ -1493,17 +1489,58 @@
   el.pillView.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(true); }
   });
-  el.collapseBtn.addEventListener('click', () => setExpanded(false));
-  el.closeBtn.addEventListener('click', () => {
-    if (hasPyWebView()) window.pywebview.api.close_app();
-    else showToast('桌面版点击可退出程序');
+
+  // Top-right × now collapses to edge pill instead of quitting!
+  el.closeBtn.addEventListener('click', () => setExpanded(false));
+  el.collapseMenuBtn.addEventListener('click', () => setExpanded(false));
+
+  el.themeBtn.addEventListener('click', () => {
+    settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+    applySettingsUI();
+    persistSettings();
   });
-  el.themeBtn.addEventListener('click', toggleTheme);
+
+  el.moreBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const opening = !el.moreMenu.classList.contains('open');
+    el.moreMenu.classList.toggle('open', opening);
+    el.moreBtn.classList.toggle('active', opening);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!el.moreMenu.contains(e.target) && e.target !== el.moreBtn) closeMoreMenu();
+  });
+
+  el.toggleRemindersBtn.addEventListener('click', () => {
+    settings.reminders_enabled = !settings.reminders_enabled;
+    applySettingsUI();
+    persistSettings();
+    showToast(settings.reminders_enabled ? '已开启到点通知提醒' : '已暂停到点通知提醒');
+  });
+
+  el.toggleSoundBtn.addEventListener('click', () => {
+    settings.sound_enabled = !settings.sound_enabled;
+    applySettingsUI();
+    persistSettings();
+    showToast(settings.sound_enabled ? '已开启提醒提示音' : '已静音提醒提示音');
+  });
+
+  el.testNotifyBtn.addEventListener('click', handleTestNotification);
+
+  el.quitBtn.addEventListener('click', () => {
+    closeMoreMenu();
+    if (hasPyWebView()) window.pywebview.api.quit_app();
+    else showToast('桌面版点击可彻底退出程序');
+  });
+
+  el.reminderDismissBtn.addEventListener('click', () => {
+    el.reminderBanner.classList.remove('visible');
+  });
+
   el.micBtn.addEventListener('click', handleVoiceClick);
   el.taskInput.addEventListener('input', updateLivePreview);
   el.composerForm.addEventListener('submit', (e) => { e.preventDefault(); addTaskFromInput(); });
 
-  // Persist dragged Y position cleanly on mouseup (debounced, never on mousemove)
   document.addEventListener('mouseup', () => {
     if (hasPyWebView()) {
       setTimeout(() => window.pywebview.api.save_window_y().catch(() => {}), 80);
@@ -1543,7 +1580,17 @@
     const id = card.dataset.id;
     if (btn.dataset.action === 'toggle') {
       const t = tasks.find((x) => x.id === id);
-      if (t) { t.completed = !t.completed; t.completedAt = t.completed ? Date.now() : null; persistTasks(); render(); }
+      if (t) {
+        t.completed = !t.completed;
+        t.completedAt = t.completed ? Date.now() : null;
+        // Re-arm reminder if unchecked and due time is in the future
+        if (!t.completed && typeof t.dueAt === 'number' && t.dueAt > Date.now()) {
+          t.notified = false;
+          t.notifiedAt = null;
+        }
+        persistTasks();
+        render();
+      }
     } else if (btn.dataset.action === 'delete') {
       card.classList.add('removing');
       setTimeout(() => { tasks = tasks.filter((x) => x.id !== id); if (editingId === id) editingId = null; persistTasks(); render(); }, 170);
@@ -1574,28 +1621,42 @@
     if (!title) { showToast('标题不能为空'); return; }
     t.title = title;
     const dueVal = form.querySelector('[name="dueAt"]').value;
-    t.dueAt = dueVal ? (isNaN(new Date(dueVal).getTime()) ? null : new Date(dueVal).getTime()) : null;
+    const nextDue = dueVal ? (isNaN(new Date(dueVal).getTime()) ? null : new Date(dueVal).getTime()) : null;
+    if (nextDue !== t.dueAt) {
+      t.dueAt = nextDue;
+      // Reset notification flag when edited to a future time
+      if (nextDue !== null && nextDue > Date.now()) {
+        t.notified = false;
+        t.notifiedAt = null;
+      }
+    }
     editingId = null; persistTasks(); render(); showToast('已更新待办');
   });
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (editingId) { editingId = null; render(); }
+      if (el.moreMenu.classList.contains('open')) closeMoreMenu();
+      else if (editingId) { editingId = null; render(); }
       else if (isExpanded && hasPyWebView()) setExpanded(false);
     }
   });
 
-  // ---- Init (works both in pywebview and standalone browser preview) ----
+  // ---- Init ----
   async function initData() {
     if (hasPyWebView()) {
       document.body.classList.remove('browser-preview');
       el.storageBadge.textContent = 'todos.json';
       try {
-        const settings = await window.pywebview.api.load_settings();
-        applyTheme(settings && settings.theme ? settings.theme : 'light');
-      } catch {
-        applyTheme('light');
-      }
+        const s = await window.pywebview.api.load_settings();
+        if (s && typeof s === 'object') {
+          settings = {
+            theme: s.theme === 'dark' ? 'dark' : 'light',
+            reminders_enabled: s.reminders_enabled !== false,
+            sound_enabled: s.sound_enabled !== false
+          };
+        }
+      } catch {}
+      applySettingsUI();
       try {
         const loaded = await window.pywebview.api.load_todos();
         tasks = Array.isArray(loaded) ? loaded : [];
@@ -1605,7 +1666,15 @@
     } else {
       document.body.classList.add('browser-preview');
       el.storageBadge.textContent = '浏览器预览';
-      applyTheme(safeLocalGet(STORAGE_KEYS.theme, 'light'));
+      try {
+        const savedS = JSON.parse(safeLocalGet(STORAGE_KEYS.settings, '{}') || '{}');
+        settings = {
+          theme: savedS.theme === 'dark' ? 'dark' : 'light',
+          reminders_enabled: savedS.reminders_enabled !== false,
+          sound_enabled: savedS.sound_enabled !== false
+        };
+      } catch {}
+      applySettingsUI();
       const raw = safeLocalGet(STORAGE_KEYS.tasks, null);
       if (raw === null) {
         tasks = seedSampleTasks();
@@ -1618,11 +1687,7 @@
   }
 
   window.addEventListener('pywebviewready', initData);
-  // Fallback init for standalone browser preview
-  setTimeout(() => {
-    if (!hasPyWebView()) initData();
-  }, 60);
-
+  setTimeout(() => { if (!hasPyWebView()) initData(); }, 60);
   setInterval(() => { if (!editingId) render(); }, 60000);
 })();
 </script>
