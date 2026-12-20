@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-轻浮待办 v3 · Windows 原生桌面浮窗 (pywebview / Edge WebView2)
+轻浮待办 v3.1 · Windows 原生桌面浮窗 (pywebview / Edge WebView2)
+v3.1 修复：
+  - 彻底移除 WebView2 透明窗口（transparent=False），避免 Windows 下渲染成纯黑矩形底框
+  - 窗口背景色严格同步深浅主题，并用 Win32 SetWindowRgn 原生裁切左侧圆角
 v3 新增：
   - 后台到点提醒线程（每 10 秒检查一次），到点弹出 Windows 10/11 原生 Toast 通知（PowerShell WinRT，零额外依赖）
   - 严格去重（notified / notifiedAt 持久化到 todos.json），编辑时间到未来或取消完成自动重置
@@ -28,10 +31,11 @@ TODOS_FILE = os.path.join(APP_DIR, "todos.json")
 SETTINGS_FILE = os.path.join(APP_DIR, "settings.json")
 
 # 窗口尺寸（无逐帧缩放，切换干净利落）
-PILL_W = 58
-PILL_H = 148
-PANEL_W = 408
-PANEL_H = 610
+PILL_W = 56
+PILL_H = 140
+PANEL_W = 396
+PANEL_H = 620
+WINDOW_CORNER_RADIUS = 16
 
 # 后台提醒轮询配置
 REMINDER_POLL_SECONDS = 10
@@ -54,6 +58,89 @@ def enable_dpi_awareness() -> None:
             ctypes.windll.user32.SetProcessDPIAware()
         except Exception:
             pass
+
+
+def _get_hwnd(window: Any) -> Optional[int]:
+    """获取 Windows 原生窗口句柄 HWND（仅 win32 有效）"""
+    if sys.platform != "win32" or window is None:
+        return None
+    try:
+        native = getattr(window, "native", None)
+        if native is not None and hasattr(native, "Handle"):
+            return int(native.Handle.ToInt64())
+    except Exception:
+        pass
+    try:
+        user32 = ctypes.windll.user32
+        user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
+        user32.FindWindowW.restype = ctypes.c_void_p
+        hwnd = user32.FindWindowW(None, "轻浮待办")
+        return int(hwnd) if hwnd else None
+    except Exception:
+        return None
+
+
+def apply_rounded_window_region(
+    window: Any,
+    width: int,
+    height: int,
+    radius: int = WINDOW_CORNER_RADIUS,
+    flush_right: bool = True,
+) -> bool:
+    """
+    使用 Win32 原生 CreateRoundRectRgn + SetWindowRgn 裁切窗口左侧圆角，
+    避免透明通道 (transparent=True) 在 Edge WebView2 下出现纯黑矩形底框。
+    flush_right=True 时右侧保持直角紧贴屏幕边缘，左侧上下圆角清晰无黑边。
+    """
+    if sys.platform != "win32":
+        return False
+    try:
+        hwnd = _get_hwnd(window)
+        if not hwnd:
+            return False
+        gdi32 = ctypes.windll.gdi32
+        user32 = ctypes.windll.user32
+
+        class _RECT(ctypes.Structure):
+            _fields_ = [
+                ("left", ctypes.c_long),
+                ("top", ctypes.c_long),
+                ("right", ctypes.c_long),
+                ("bottom", ctypes.c_long),
+            ]
+
+        user32.GetWindowRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(_RECT)]
+        user32.GetWindowRect.restype = ctypes.c_bool
+        rect = _RECT()
+        if user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+            pw = max(1, rect.right - rect.left)
+            ph = max(1, rect.bottom - rect.top)
+        else:
+            pw, ph = max(1, int(width)), max(1, int(height))
+
+        scale = ph / max(1.0, float(height))
+        r_px = max(4, int(round(radius * scale)))
+        right_edge = pw + r_px if flush_right else pw
+
+        gdi32.CreateRoundRectRgn.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int,
+        ]
+        gdi32.CreateRoundRectRgn.restype = ctypes.c_void_p
+        gdi32.DeleteObject.argtypes = [ctypes.c_void_p]
+        gdi32.DeleteObject.restype = ctypes.c_bool
+        user32.SetWindowRgn.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_bool]
+        user32.SetWindowRgn.restype = ctypes.c_int
+
+        rgn = gdi32.CreateRoundRectRgn(0, 0, right_edge + 1, ph + 1, r_px * 2, r_px * 2)
+        if not rgn:
+            return False
+        if not user32.SetWindowRgn(hwnd, rgn, True):
+            gdi32.DeleteObject(rgn)
+            return False
+        return True
+    except Exception:
+        return False
 
 
 def get_primary_screen_size() -> Tuple[int, int]:
@@ -335,7 +422,7 @@ class FloatingTodoApi:
         _, pill_y = self._collapsed_pos()
         y = pill_y - (self.panel_h - PILL_H) // 2
         y = max(24, min(self.screen_h - self.panel_h - 56, y))
-        x = max(0, self.screen_w - PANEL_W - 10)
+        x = max(0, self.screen_w - PANEL_W)
         return x, y
 
     # ---- 任务读写 ----
@@ -361,6 +448,12 @@ class FloatingTodoApi:
             if isinstance(new_settings, dict):
                 if new_settings.get("theme") in ("light", "dark"):
                     self.settings["theme"] = new_settings["theme"]
+                    if self._window is not None:
+                        try:
+                            bg = "#1e293b" if self.settings["theme"] == "dark" else "#f4f6fb"
+                            self._window.background_color = bg
+                        except Exception:
+                            pass
                 if "y_ratio" in new_settings:
                     try:
                         self.settings["y_ratio"] = float(new_settings["y_ratio"])
@@ -375,6 +468,26 @@ class FloatingTodoApi:
             return dict(self.settings)
 
     # ---- 窗口展开 / 收起（零逐帧动画 resize，彻底杜绝卡顿）----
+    def _apply_window_region(self) -> None:
+        win = self._window
+        if win is None:
+            return
+        if self.is_expanded:
+            w, h = PANEL_W, self.panel_h
+        else:
+            w, h = PILL_W, PILL_H
+        apply_rounded_window_region(win, w, h, WINDOW_CORNER_RADIUS, flush_right=True)
+
+    def _schedule_window_region(self) -> None:
+        self._apply_window_region()
+        # resize/move 在 WebView2/WinForms 中可能异步完成，稍后再按当前状态刷新一次窗口区域
+        def _later() -> None:
+            try:
+                self._apply_window_region()
+            except Exception:
+                pass
+        threading.Timer(0.12, _later).start()
+
     def set_expanded(self, expanded: bool) -> Dict[str, Any]:
         self.is_expanded = bool(expanded)
         win = self._window
@@ -384,6 +497,7 @@ class FloatingTodoApi:
                     x, y = self._expanded_pos()
                     win.resize(PANEL_W, self.panel_h)
                     win.move(x, y)
+                    self._schedule_window_region()
                 else:
                     try:
                         cur_y = int(getattr(win, "y", 0))
@@ -397,6 +511,7 @@ class FloatingTodoApi:
                     x, y = self._collapsed_pos()
                     win.resize(PILL_W, PILL_H)
                     win.move(x, y)
+                    self._schedule_window_region()
             except Exception:
                 pass
         return {"expanded": self.is_expanded}
@@ -532,10 +647,7 @@ def hide_window_from_taskbar(window: Any) -> None:
     if sys.platform != "win32":
         return
     try:
-        native = getattr(window, "native", None)
-        hwnd = native.Handle.ToInt32() if native is not None else 0
-        if not hwnd:
-            hwnd = int(ctypes.windll.user32.FindWindowW(None, "轻浮待办") or 0)
+        hwnd = int(_get_hwnd(window) or 0)
         if not hwnd:
             return
 
@@ -653,7 +765,7 @@ def main() -> None:
     api = FloatingTodoApi(screen_w, screen_h)
     x, y = api._collapsed_pos()
 
-    bg_color = "#111827" if api.settings.get("theme") == "dark" else "#F4F6FB"
+    bg_color = "#1E293B" if api.settings.get("theme") == "dark" else "#F4F6FB"
 
     window = webview.create_window(
         title="轻浮待办",
@@ -666,6 +778,7 @@ def main() -> None:
         resizable=False,
         frameless=True,
         on_top=True,
+        transparent=False,
         easy_drag=False,
         background_color=bg_color,
         text_select=True,
@@ -689,6 +802,11 @@ def main() -> None:
                 window.move(x, y)
         except Exception:
             pass
+        api._schedule_window_region()
+        try:
+            window.evaluate_js("document.body.classList.add('desktop-app');")
+        except Exception:
+            pass
         # 隐藏任务栏按钮，只保留右下角托盘收纳图标
         hide_window_from_taskbar(window)
         if api._tray is None:
@@ -696,6 +814,10 @@ def main() -> None:
 
     try:
         window.events.loaded += _fix_initial_bounds
+    except Exception:
+        pass
+    try:
+        window.events.shown += _fix_initial_bounds
     except Exception:
         pass
 

@@ -10,8 +10,8 @@
 
     /* Light Theme (exact v1/v2 frosted-glass palette) */
     --surface-bg: #f4f6fb;
-    --glass-bg: rgba(255, 255, 255, 0.88);
-    --glass-bg-strong: rgba(255, 255, 255, 0.96);
+    --glass-bg: #f7f9fd;
+    --glass-bg-strong: #ffffff;
     --glass-surface: rgba(248, 250, 255, 0.9);
     --glass-surface-hover: #ffffff;
     --glass-border: rgba(15, 23, 42, 0.08);
@@ -50,9 +50,9 @@
   }
 
   [data-theme="dark"] {
-    --surface-bg: #111827;
-    --glass-bg: rgba(22, 30, 49, 0.92);
-    --glass-bg-strong: rgba(27, 36, 58, 0.98);
+    --surface-bg: #1e293b;
+    --glass-bg: #161f33;
+    --glass-bg-strong: #1e293b;
     --glass-surface: rgba(255, 255, 255, 0.045);
     --glass-surface-hover: rgba(255, 255, 255, 0.085);
     --glass-border: rgba(255, 255, 255, 0.09);
@@ -106,6 +106,23 @@
     background: var(--surface-bg);
     -webkit-font-smoothing: antialiased;
     user-select: none;
+  }
+
+  body.desktop-app {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--glass-bg-strong);
+  }
+  body.desktop-app .pill-view {
+    border-radius: 16px 0 0 16px;
+    border-right: none;
+  }
+  body.desktop-app .panel-view {
+    border-radius: 16px 0 0 16px;
+    border-right: none;
   }
 
   .pywebview-drag-region { cursor: grab; }
@@ -1644,6 +1661,7 @@
   // ---- Init ----
   async function initData() {
     if (hasPyWebView()) {
+      document.body.classList.add('desktop-app');
       document.body.classList.remove('browser-preview');
       el.storageBadge.textContent = 'todos.json';
       try {
